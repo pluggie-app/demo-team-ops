@@ -16,7 +16,7 @@ const JobSpec = z.looseObject({
   action: z.record(z.string(), z.unknown()),
 });
 
-/** `pluggie.yaml`: spec 62's file format, one section per service. */
+/** `pluggie.yaml`: the config file's format, one section per service. */
 export const configSchema = z.strictObject({
   version: z.literal(1),
   services: z.record(z.string(), z.strictObject({})),
@@ -39,7 +39,7 @@ export function parseConfig(yamlText: string): TeamOpsConfig {
   return parsed.data;
 }
 
-/** The part of the file the live config engine accepts today: spec 62's core and Content sections. */
+/** The part of the file the live config engine accepts today: the core and Content sections. */
 export function coreDocument(c: TeamOpsConfig): { version: 1; content: TeamOpsConfig["content"] } {
   return { version: 1, content: c.content };
 }

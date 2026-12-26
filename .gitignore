@@ -5,3 +5,6 @@ web/node_modules
 web/.wrangler
 web/.cloudflare
 web/dist
+.dev.vars
+.wrangler/
+.secrets

@@ -49,7 +49,7 @@ async function upsert(
 }
 
 /**
- * Applies `pluggie.yaml`. The `content` section goes through the config engine (spec 62); the
+ * Applies `pluggie.yaml`. The `content` section goes through the config engine; the
  * sections no service has ported to it yet go through the operations the spec's coverage table names.
  */
 export async function applyConfig(

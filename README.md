@@ -60,7 +60,7 @@ Then ask it to list the open tasks (it calls `team-ops-api` through `invoke_func
 |---|---|
 | `pluggie.yaml` | the backend: collections, workflows, functions, jobs, templates, crews, plan and price |
 | `functions/` | the four functions and a shared `_lib.ts` that the deploy step inlines into each |
-| `src/apply.ts` | applies `pluggie.yaml` (spec 62), see [GAPS.md](GAPS.md) for why part of it goes through service operations |
+| `src/apply.ts` | applies `pluggie.yaml`, see [GAPS.md](GAPS.md) for why part of it goes through service operations |
 | `src/seed.ts`, `src/plan.ts` | realistic data: five people, three projects, stock, equipment, tasks, shifts, a subscription |
 | `src/proof.ts` | the end-to-end flow above |
 | `web/` | the UI: one Cloudflare Worker, server-rendered, with a fixed list of actions |
@@ -81,3 +81,7 @@ Nobody can decide their own request.
 ```bash
 npm run typecheck && npm test
 ```
+
+## License
+
+MIT

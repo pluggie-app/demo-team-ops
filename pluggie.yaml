@@ -1,4 +1,4 @@
-# Team Ops: the whole backend of the demo, in one file (spec 62, config as code).
+# Team Ops: the whole backend of the demo, in one file (config as code).
 # `npm run apply` plans and applies it. Sections a service has not ported to
 # `pluggie.yaml` yet go through the operations the spec names (see GAPS.md).
 version: 1

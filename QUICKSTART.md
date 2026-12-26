@@ -3,7 +3,7 @@
 You need Node 22+ and a Pluggie project (a workspace and an app with an environment). Use a test project: the apply replaces collections of the same names.
 
 ```bash
-cd demos/team-ops
+git clone https://github.com/pluggie-app/demo-team-ops && cd demo-team-ops
 cp .env.example .env
 # edit .env: PLUGGIE_URL, PLUGGIE_TOKEN (personal management token), PLUGGIE_APP_ID
 npm ci

@@ -1,369 +1,220 @@
-# Team Ops: the whole backend of the demo, in one file (config as code).
-# `npm run apply` plans and applies it. Sections a service has not ported to
-# `pluggie.yaml` yet go through the operations the spec names (see GAPS.md).
+# Tailboard's whole backend in one file (config as code). `npm run apply` plans and applies it.
+# Every collection is private and every row names its workspace: only the functions read them.
 version: 1
 
 services:
   jobs: {}
   notify: {}
   media: {}
-  scheduling: {}
-  subscriptions: {}
 
 content:
   version: 1
   collections:
-    projects:
-      displayName: Projects
+    workspaces:
+      displayName: Workspaces
       access: { private: true }
       fields:
-        - { name: name, type: text, label: Name, required: true, unique: true }
-        - { name: client, type: text, label: Client }
-        - { name: site, type: text, label: Site address }
-        - {
-            name: status,
-            type: enum,
-            label: Status,
-            default: active,
-            options: [planned, active, on_hold, done],
-          }
+        - { name: name, type: text, label: Company, required: true }
+        - { name: trade, type: enum, label: Trade, options: [heating, electrical, plumbing, facilities, fire_security, other], default: other }
+        - { name: kind, type: enum, label: Kind, options: [live, demo], required: true, indexed: true }
+        - { name: guest_hash, type: text, label: Guest key hash }
+        - { name: expires_at, type: date, label: Expires at, nullable: true, indexed: true }
 
-    staff:
-      displayName: Staff
+    members:
+      displayName: Members
       access: { private: true }
       fields:
-        - {
-            name: user_id,
-            type: text,
-            label: User id,
-            required: true,
-            unique: true,
-            pattern: "^[a-z0-9-]+$",
-            max: 64,
-          }
+        - { name: workspace, type: text, label: Workspace, required: true, indexed: true }
+        - { name: user_id, type: text, label: Pluggie Auth user id, required: true, unique: true }
         - { name: name, type: text, label: Name, required: true }
-        - { name: email, type: text, label: Email, format: email }
-        - {
-            name: role,
-            type: enum,
-            label: Role,
-            required: true,
-            default: technician,
-            options: [admin, manager, technician],
-          }
+        - { name: email, type: text, label: Email }
+        - { name: phone, type: text, label: Phone }
+        - { name: role, type: enum, label: Role, options: [manager, dispatcher, technician], required: true }
         - { name: skills, type: text, label: Skills }
+        - { name: active, type: boolean, label: Active, default: false }
 
-    tasks:
-      displayName: Tasks
+    invites:
+      displayName: Invites
       access: { private: true }
       fields:
+        - { name: workspace, type: text, label: Workspace, required: true, indexed: true }
+        - { name: code_hash, type: text, label: Code hash, required: true, unique: true }
+        - { name: role, type: enum, label: Role, options: [manager, dispatcher, technician], required: true }
+        - { name: invited_by, type: text, label: Invited by }
+        - { name: expires_at, type: date, label: Expires at, required: true }
+        - { name: accepted_by, type: text, label: Accepted by }
+
+    sites:
+      displayName: Sites
+      access: { private: true }
+      fields:
+        - { name: workspace, type: text, label: Workspace, required: true, indexed: true }
+        - { name: client, type: text, label: Customer, required: true }
+        - { name: name, type: text, label: Site, required: true }
+        - { name: address, type: text, label: Address }
+        - { name: contact, type: text, label: Contact }
+        - { name: phone, type: text, label: Phone }
+        - { name: access_notes, type: text, label: Access notes }
+
+    work_orders:
+      displayName: Jobs
+      access: { private: true }
+      fields:
+        - { name: workspace, type: text, label: Workspace, required: true, indexed: true }
+        - { name: key, type: text, label: Unique key, required: true, unique: true }
+        - { name: seq, type: number, label: Number, integer: true, required: true }
         - { name: title, type: text, label: Title, required: true }
-        - {
-            name: project,
-            type: relation,
-            label: Project,
-            targetCollection: projects,
-            labelField: name,
-          }
-        - { name: assignee, type: text, label: Assignee user id }
-        - { name: due_date, type: date, label: Due date }
-        - {
-            name: priority,
-            type: enum,
-            label: Priority,
-            default: normal,
-            options: [low, normal, high, urgent],
-          }
-        - { name: estimate_hours, type: number, label: Estimate (hours), min: 0 }
-        - {
-            name: state,
-            type: enum,
-            label: State,
-            default: todo,
-            options: [todo, in_progress, blocked, review, done],
-          }
-        - { name: needs_approval, type: boolean, label: Needs sign-off, default: false }
-        - { name: attachments, type: json, label: Attachment ids (Media) }
-        - { name: overdue_notified_on, type: date, label: Last overdue alert }
+        - { name: details, type: text, label: Details }
+        - { name: site_id, type: text, label: Site id, indexed: true }
+        - { name: assignee, type: text, label: Technician id, indexed: true }
+        - { name: day, type: date, label: Day, nullable: true, indexed: true }
+        - { name: start, type: text, label: Start }
+        - { name: hours, type: number, label: Hours, min: 0 }
+        - { name: priority, type: enum, label: Priority, options: [low, normal, high, urgent], required: true }
+        - { name: state, type: enum, label: State, options: [todo, in_progress, blocked, review, done], required: true }
+        - { name: needs_sign_off, type: boolean, label: Needs sign-off, default: false }
+        - { name: checklist, type: json, label: Checklist }
+        - { name: photos, type: json, label: Photos }
+        - { name: finished_at, type: date, label: Finished at, nullable: true }
+        - { name: late_alert_on, type: date, label: Late alert sent on, nullable: true }
       workflow:
         field: state
         initial: todo
         transitions:
-          - { from: todo, to: in_progress, actors: [mcp, operator, client, admin, delivery] }
-          - { from: in_progress, to: blocked, actors: [mcp, operator, client, admin, delivery] }
-          - { from: blocked, to: in_progress, actors: [mcp, operator, client, admin, delivery] }
-          - { from: in_progress, to: review, actors: [mcp, operator, client, admin, delivery] }
-          - { from: review, to: in_progress, actors: [mcp, operator, client, admin, delivery] }
-          - {
-              from: [in_progress, review],
-              to: done,
-              actors: [mcp, operator, client, admin, delivery],
-            }
-      events:
-        created: [{ type: function, name: team-ops-hook }]
-        updated: [{ type: function, name: team-ops-hook }]
+          - { from: todo, to: in_progress, actors: [mcp, operator, delivery] }
+          - { from: in_progress, to: blocked, actors: [mcp, operator, delivery] }
+          - { from: in_progress, to: review, actors: [mcp, operator, delivery] }
+          - { from: in_progress, to: done, actors: [mcp, operator, delivery] }
+          - { from: blocked, to: in_progress, actors: [mcp, operator, delivery] }
+          - { from: review, to: in_progress, actors: [mcp, operator, delivery] }
+          - { from: review, to: done, actors: [mcp, operator, delivery] }
 
-    inventory:
-      displayName: Inventory
+    shifts:
+      displayName: Shifts
       access: { private: true }
       fields:
-        - { name: sku, type: text, label: SKU, required: true, unique: true }
-        - { name: name, type: text, label: Name, required: true }
-        - {
-            name: quantity,
-            type: number,
-            label: On hand,
-            required: true,
-            integer: true,
-            default: 0,
-          }
-        - {
-            name: reorder_level,
-            type: number,
-            label: Reorder at,
-            integer: true,
-            default: 0,
-            min: 0,
-          }
-        - { name: location, type: text, label: Location }
+        - { name: workspace, type: text, label: Workspace, required: true, indexed: true }
+        - { name: key, type: text, label: Unique key, required: true, unique: true }
+        - { name: member, type: text, label: Member id, required: true, indexed: true }
+        - { name: day, type: date, label: Day, required: true, indexed: true }
+        - { name: slot, type: enum, label: Slot, options: [early, midday, late], required: true }
+        - { name: note, type: text, label: Note }
 
-    equipment:
+    stock_items:
+      displayName: Stock
+      access: { private: true }
+      fields:
+        - { name: workspace, type: text, label: Workspace, required: true, indexed: true }
+        - { name: key, type: text, label: Unique key, required: true, unique: true }
+        - { name: sku, type: text, label: Part number, required: true }
+        - { name: name, type: text, label: Name, required: true }
+        - { name: quantity, type: number, label: On hand, integer: true, min: 0 }
+        - { name: reorder_level, type: number, label: Reorder level, integer: true, min: 0 }
+        - { name: location, type: text, label: Kept at }
+
+    equipment_items:
       displayName: Equipment
       access: { private: true }
       fields:
-        - { name: tag, type: text, label: Asset tag, required: true, unique: true }
+        - { name: workspace, type: text, label: Workspace, required: true, indexed: true }
+        - { name: key, type: text, label: Unique key, required: true, unique: true }
+        - { name: tag, type: text, label: Tag, required: true }
         - { name: name, type: text, label: Name, required: true }
-        - {
-            name: status,
-            type: enum,
-            label: Status,
-            default: available,
-            options: [available, checked_out, in_repair, retired],
-          }
-        - { name: holder, type: text, label: Held by (user id) }
-        - { name: service_due, type: date, label: Service due }
+        - { name: state, type: enum, label: State, options: [available, checked_out, in_repair], required: true }
+        - { name: holder, type: text, label: Holder id }
+        - { name: service_due, type: date, label: Service due, nullable: true }
 
-    approvals:
-      displayName: Approvals
+    requests:
+      displayName: Requests
       access: { private: true }
       fields:
-        - {
-            name: kind,
-            type: enum,
-            label: Kind,
-            required: true,
-            options: [task_signoff, purchase, time_off],
-          }
-        - { name: subject_ref, type: text, label: Subject (collection:id) }
+        - { name: workspace, type: text, label: Workspace, required: true, indexed: true }
+        - { name: kind, type: enum, label: Kind, options: [sign_off, purchase, time_off], required: true }
         - { name: summary, type: text, label: Summary, required: true }
-        - { name: amount, type: number, label: Amount, min: 0 }
-        - { name: requested_by, type: text, label: Requested by (user id), required: true }
-        - { name: decided_by, type: text, label: Decided by (user id) }
-        - { name: decided_at, type: date, label: Decided at }
-        - { name: note, type: text, label: Decision note }
-        - {
-            name: state,
-            type: enum,
-            label: State,
-            default: pending,
-            options: [pending, approved, rejected, cancelled],
-          }
+        - { name: amount, type: number, label: Amount (GBP), min: 0 }
+        - { name: job, type: text, label: Job id, indexed: true }
+        - { name: requested_by, type: text, label: Requested by, required: true, indexed: true }
+        - { name: state, type: enum, label: State, options: [pending, approved, rejected], required: true, indexed: true }
+        - { name: decided_by, type: text, label: Decided by }
+        - { name: note, type: text, label: Note }
+        - { name: at, type: date, label: At, required: true }
       workflow:
         field: state
         initial: pending
         transitions:
-          - {
-              from: pending,
-              to: approved,
-              actors: [mcp, operator, client, admin, delivery],
-              set: { decided_at: now },
-            }
-          - {
-              from: pending,
-              to: rejected,
-              actors: [mcp, operator, client, admin, delivery],
-              set: { decided_at: now },
-            }
-          - {
-              from: pending,
-              to: cancelled,
-              actors: [mcp, operator, client, admin, delivery],
-              set: { decided_at: now },
-            }
-      events:
-        created: [{ type: function, name: team-ops-hook }]
-        updated: [{ type: function, name: team-ops-hook }]
+          - { from: pending, to: approved, actors: [mcp, operator, delivery] }
+          - { from: pending, to: rejected, actors: [mcp, operator, delivery] }
 
-    audit_log:
-      displayName: Audit trail
+    activity:
+      displayName: Activity
       access: { private: true }
       fields:
-        - { name: actor, type: text, label: Actor (user id) }
+        - { name: workspace, type: text, label: Workspace, required: true, indexed: true }
+        - { name: actor, type: text, label: Member id }
         - { name: action, type: text, label: Action, required: true }
-        - { name: subject, type: text, label: Subject (collection:id) }
-        - { name: detail, type: json, label: Detail }
+        - { name: subject, type: text, label: Subject, indexed: true }
+        - { name: label, type: text, label: Label }
+        - { name: detail, type: text, label: Detail }
+        - { name: at, type: date, label: At, required: true, indexed: true }
 
-    digests:
-      displayName: Daily digests
+    contact_messages:
+      displayName: Contact messages
       access: { private: true }
       fields:
-        - { name: day, type: date, label: Day, required: true }
-        - { name: summary, type: json, label: Summary }
+        - { name: name, type: text, label: Name, required: true }
+        - { name: email, type: text, label: Email, required: true }
+        - { name: company, type: text, label: Company }
+        - { name: message, type: text, label: Message, required: true }
+        - { name: at, type: date, label: At, required: true }
 
 functions:
   team-ops-api:
     source: functions/api.ts
     public: false
     timeoutMs: 30000
-  team-ops-hook:
-    source: functions/hook.ts
-    public: false
-    timeoutMs: 30000
-  team-ops-digest:
-    source: functions/digest.ts
-    public: false
-    timeoutMs: 60000
-  team-ops-overdue:
-    source: functions/overdue.ts
+  team-ops-tidy:
+    source: functions/tidy.ts
     public: false
     timeoutMs: 60000
 
 jobs:
-  daily-digest:
-    description: Weekday morning summary to each manager's inbox.
+  tidy:
+    description: Removes expired sample companies and flags late jobs.
     triggers:
-      - { kind: cron, cron: "0 7 * * 1-5", timezone: Europe/London }
-    action: { kind: function, name: team-ops-digest }
-    retry: { maxAttempts: 3 }
-  overdue-alerts:
-    description: Tell assignees about tasks past their due date.
-    triggers:
-      - { kind: cron, cron: "0 */4 * * 1-5", timezone: Europe/London }
-    action: { kind: function, name: team-ops-overdue }
+      - { kind: cron, cron: "10 * * * *", timezone: Europe/London }
+    action: { kind: function, name: team-ops-tidy }
     retry: { maxAttempts: 3 }
 
 notify:
   version: 1
   templates:
-    task-assigned:
-      category: tasks
+    job-assigned:
+      category: jobs
       transactional: true
-      variables:
-        {
-          title: { type: string, required: true },
-          due: { type: string },
-          project: { type: string },
-        }
+      variables: { job: { type: string }, day: { type: string }, id: { type: string } }
       content:
-        in_app:
-          { title: "New task: {{title}}", body: "Due {{due}} on {{project}}.", link: "/tasks" }
-        email:
-          {
-            subject: "New task: {{title}}",
-            text: "You were assigned {{title}} ({{project}}), due {{due}}.",
-          }
-    approval-requested:
-      category: approvals
+        in_app: { title: "New job for you", body: "{{job}}. Planned for {{day}}.", link: "/app/jobs/{{id}}" }
+    job-late:
+      category: jobs
       transactional: true
-      variables: { summary: { type: string, required: true }, requester: { type: string } }
+      variables: { job: { type: string }, day: { type: string }, id: { type: string } }
       content:
-        in_app: { title: "Approval needed", body: "{{requester}}: {{summary}}", link: "/approvals" }
-        email:
-          {
-            subject: "Approval needed: {{summary}}",
-            text: "{{requester}} asks for approval: {{summary}}.",
-          }
-    approval-decided:
-      category: approvals
+        in_app: { title: "This job is late", body: "{{job}} was planned for {{day}}.", link: "/app/jobs/{{id}}" }
+    request-made:
+      category: requests
       transactional: true
-      variables:
-        {
-          summary: { type: string, required: true },
-          decision: { type: string, required: true },
-          note: { type: string },
-        }
+      variables: { who: { type: string }, summary: { type: string } }
       content:
-        in_app: { title: "Request {{decision}}", body: "{{summary}}. {{note}}", link: "/approvals" }
-        email:
-          {
-            subject: "Your request was {{decision}}",
-            text: "{{summary}} was {{decision}}. {{note}}",
-          }
-    daily-digest:
-      category: digest
-      transactional: false
-      variables:
-        {
-          open: { type: string, required: true },
-          overdue: { type: string, required: true },
-          pending: { type: string, required: true },
-        }
-      content:
-        in_app:
-          {
-            title: "Today at a glance",
-            body: "{{open}} open, {{overdue}} overdue, {{pending}} awaiting approval.",
-            link: "/",
-          }
-        email:
-          {
-            subject: "Team Ops digest",
-            text: "Open tasks: {{open}}. Overdue: {{overdue}}. Approvals waiting: {{pending}}.",
-          }
-    task-overdue:
-      category: tasks
+        in_app: { title: "{{who}} needs a decision", body: "{{summary}}", link: "/app/approvals" }
+    request-decided:
+      category: requests
       transactional: true
-      variables: { title: { type: string, required: true }, due: { type: string, required: true } }
+      variables: { summary: { type: string }, decision: { type: string }, note: { type: string, required: false } }
       content:
-        in_app: { title: "Overdue: {{title}}", body: "Was due {{due}}.", link: "/tasks" }
-        email: { subject: "Overdue: {{title}}", text: "{{title}} was due {{due}}." }
-    shift-booked:
+        in_app: { title: "Your request was {{decision}}", body: "{{summary}}. {{note}}", link: "/app/approvals" }
+    shift-planned:
       category: shifts
       transactional: true
-      variables: { start: { type: string, required: true }, site: { type: string } }
+      variables: { day: { type: string }, slot: { type: string } }
       content:
-        in_app: { title: "Shift booked", body: "{{start}} {{site}}", link: "/shifts" }
-        email:
-          {
-            subject: "Shift booked for {{start}}",
-            text: "You are on shift from {{start}} {{site}}.",
-          }
-
-scheduling:
-  version: 1
-  resources:
-    crew-a:
-      name: Crew A (north)
-      timeZone: Europe/London
-      slotMinutes: 240
-      openingHours:
-        - { day: 1, start: "07:00", end: "19:00" }
-        - { day: 2, start: "07:00", end: "19:00" }
-        - { day: 3, start: "07:00", end: "19:00" }
-        - { day: 4, start: "07:00", end: "19:00" }
-        - { day: 5, start: "07:00", end: "19:00" }
-    crew-b:
-      name: Crew B (south)
-      timeZone: Europe/London
-      slotMinutes: 240
-      openingHours:
-        - { day: 1, start: "07:00", end: "19:00" }
-        - { day: 2, start: "07:00", end: "19:00" }
-        - { day: 3, start: "07:00", end: "19:00" }
-        - { day: 4, start: "07:00", end: "19:00" }
-        - { day: 5, start: "07:00", end: "19:00" }
-
-subscriptions:
-  version: 1
-  plans:
-    workspace:
-      name: Team Ops workspace
-      entitlements: [team_ops]
-  prices:
-    workspace-monthly:
-      plan: workspace
-      currency: gbp
-      amount: 2900
-      interval: month
-      usage:
-        - { meter: task_events, unitAmount: 2, includedUnits: 1000 }
+        in_app: { title: "New shift", body: "{{day}}, {{slot}} shift.", link: "/app/shifts" }

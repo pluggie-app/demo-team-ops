@@ -24,13 +24,11 @@ export const configSchema = z.strictObject({
   functions: z.record(z.string(), FunctionSpec),
   jobs: z.record(z.string(), JobSpec),
   notify: z.strictObject({ version: z.literal(1), templates: Fields }),
-  scheduling: z.strictObject({ version: z.literal(1), resources: Fields }),
-  subscriptions: z.strictObject({ version: z.literal(1), plans: Fields, prices: Fields }),
 });
 
-export type TeamOpsConfig = z.infer<typeof configSchema>;
+export type AppConfig = z.infer<typeof configSchema>;
 
-export function parseConfig(yamlText: string): TeamOpsConfig {
+export function parseConfig(yamlText: string): AppConfig {
   const parsed = configSchema.safeParse(parse(yamlText, { maxAliasCount: 100 }));
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
@@ -40,6 +38,6 @@ export function parseConfig(yamlText: string): TeamOpsConfig {
 }
 
 /** The part of the file the live config engine accepts today: the core and Content sections. */
-export function coreDocument(c: TeamOpsConfig): { version: 1; content: TeamOpsConfig["content"] } {
+export function coreDocument(c: AppConfig): { version: 1; content: AppConfig["content"] } {
   return { version: 1, content: c.content };
 }

@@ -8,6 +8,8 @@ const perMinute = (namespace: string, limit: number) => bindings.rateLimit({ nam
 export default defineConfig({
   worker: {
     name: "team-ops",
+    domains: ["team-ops.pluggie.app"],
+    workersDev: true,
     compatibilityDate: "2026-08-01",
     entrypoint,
     assets: { notFoundHandling: "none", htmlHandling: "none" },

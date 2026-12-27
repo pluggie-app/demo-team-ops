@@ -1,9 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
 import { extname, resolve } from "node:path";
-import { answer } from "../core/api";
-import { Gateway } from "../core/gateway";
-import { FAKE_PROJECT, FakePluggie } from "../test/fake/pluggie";
+import { backend } from "../test/fake/backend";
+import { FakePluggie } from "../test/fake/pluggie";
 import { handle } from "../web/src/app";
 import { buildWeb } from "./web";
 
@@ -34,24 +33,9 @@ const env = {
 };
 
 const real = globalThis.fetch;
-globalThis.fetch = async (input, init) => {
-  const url = input instanceof Request ? input.url : String(input);
-  if (!url.startsWith(fake.url)) return real(input, init);
-  if (!url.includes("/_fn/team-ops-api")) return fake.fetch(url, init);
-  if (fake.down) return new Response("bad gateway", { status: 502 });
-  const out = await answer(
-    {
-      gw: new Gateway(fake.url, "local", fake.fetch),
-      apiUrl: fake.url,
-      project: FAKE_PROJECT,
-      now: new Date(),
-      fetchFn: fake.fetch,
-      after: (work) => void work.catch((err: unknown) => console.error(err)),
-    },
-    JSON.parse(String(init?.body)),
-  );
-  return Response.json(out.body, { status: out.status });
-};
+const pretend = backend(fake, (work) => void work.catch((err: unknown) => console.error(err)));
+globalThis.fetch = (input, init) =>
+  (input instanceof Request ? input.url : String(input)).startsWith(fake.url) ? pretend(input, init) : real(input, init);
 
 const bodyOf = async (request: IncomingMessage): Promise<Buffer<ArrayBuffer>> => {
   const parts: Buffer[] = [];

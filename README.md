@@ -4,7 +4,7 @@ Tailboard is a field-service management app for companies that send people out t
 
 ![The job board](web/static/img/shot-board-light.webp)
 
-**Live:** https://team-ops.partners-0a6.workers.dev. Choose "Try the demo" to walk in as a manager or a technician. Every visitor gets a private sample company that is deleted within a day.
+**Live:** https://team-ops.pluggie.app. Choose "Try the demo" to walk in as a manager or a technician. Every visitor gets a private sample company that is deleted within a day.
 
 ## Run it on your laptop
 

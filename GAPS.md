@@ -1,17 +1,20 @@
-# Gaps this demo found
+# Gaps this app found
 
-What building Team Ops showed Pluggie cannot do yet, and what the demo does instead.
+What building Tailboard showed Pluggie cannot do yet, and what the app does instead.
 
-| Gap | What the demo does |
+| Gap | What the app does |
 |---|---|
-| `config apply` accepts only the `content` section (`E_CONFIG_UNKNOWN_SECTION`). Services, functions and jobs in `pluggie.yaml` are not applied by it. | `npm run apply` sends `content` through plan and apply, and every other section through the operation that owns it: `deploy_function`, the Notify, Scheduling and Subscriptions routes, and Jobs. It tries create first and falls back to update. |
-| `PUT .../functions/{name}` answers 404 on the live API. | Functions are deployed through the MCP tool `deploy_function`. |
-| No end-user identity for a project's own staff. `access_tokens_mint` refuses environment tokens (`E_SCOPE`) and user JWTs need an external issuer. | The UI names a person with a cookie and the `team-ops-api` function looks them up in `staff` and checks a permission table. It is a demo of roles, not of sign-in. |
-| An environment token cannot read the delivery API. The seed therefore cannot create entries directly. | The seed deploys a short-lived function that loads the data, runs it once and deletes it. |
-| Email needs the environment's own provider key. | The email templates are declared and the in-app inbox is proven; email is not sent until a provider key is set. |
-| `assets` is a reserved collection name, and field names must be snake_case (`E_VALIDATION`), and a `pattern` needs `max`. | The collection is `equipment`; fields are snake_case. |
-| Subscription subjects and scheduling contacts reject `:` and need a `userId`, `email` or `phone`. | Subjects look like `staff-ben`; contacts carry `userId`. |
-| Functions cannot filter on the delivery API in a form we could verify. | Functions list a collection and filter in code. Fine at this size; it will not scale to large tables. |
-| File attachments: the UI lists them but does not upload. | Upload goes through Media with a signed URL; wiring it into the Worker is left out. |
-| There is no Go SDK, and no published TypeScript package: the typed client is a kit copied in with `pluggie init`. | The web Worker carries a copy of the kit's client. The seed and proof scripts are TypeScript over plain `fetch`. |
-| The CLI and the starter kit have no operation for deploying a function or declaring a job from a file. | `npm run apply` does it with MCP tools and service routes. |
+| A function answers at most 20 calls a minute per calling address, even with a project token. A Worker calls from one address, so all visitors share those 20. | Every page needs one call and every change two. When the limit is reached, the page says the app is busy and offers to try again. A real launch needs a higher limit for calls with a project token. |
+| A function may make 600 changes and queries a minute, shared by all visitors. | Members are read once per call, and sample companies are created in bulk. |
+| Auth has no way to change or reset a password. | The account page and the sign-in page say so plainly. |
+| Auth has no roles or groups that a project can define. | Roles live in the private `members` collection and the function checks them on every call. |
+| A project token cannot turn a service on. | The owner turns on Auth in Pluggie. Until then the app says that accounts are not open and offers the demo. |
+| A job that runs a function is answered 401 by that function. | The Worker runs the same clean-up every hour. The job stays declared, and running both is harmless. |
+| Functions are accepted only as JavaScript. | `npm run apply` bundles the TypeScript first. |
+| `config apply` accepts only the `content` section. | `npm run apply` sends functions, templates and jobs through the operations that own them. |
+| Delivery writes have no conditional update and no increment. | Stock and job changes read, check and write. Two people changing the same count at the same moment can lose one change. |
+| Bulk writes can create and delete, but not update. | Updates go one by one. |
+| An entry must be created in its workflow's first state. | The sample company creates its jobs and then moves them. |
+| A field can be unique only across the whole collection, not within one company. | The function checks for duplicates inside the company. |
+| A delivery query cannot filter by `id`. | The function reads a single entry by its address. |
+| Cloudflare replaces the body of a 502 or 504 answer from the platform. | The functions never answer with those codes. |

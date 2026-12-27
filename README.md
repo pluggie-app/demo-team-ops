@@ -1,87 +1,64 @@
-# Team Ops
+# Tailboard (Team Ops)
 
-A field-service management app: projects and tasks, staff shifts, inventory and equipment, approvals, a daily digest, overdue alerts, an inbox, an audit trail and roles. The whole backend is one `pluggie.yaml` plus four functions, and it runs on seven Pluggie services. Use it as a starting point for any small-operations business.
+Tailboard is a field-service management app for companies that send people out to fix things: a job board and calendar, job sheets with checklists and photos, shifts, stock and equipment, sign-off, an inbox and an audit trail. It is a complete product built on [Pluggie](https://pluggie.app): one `pluggie.yaml`, two functions and one Cloudflare Worker.
 
-**Live showcase:** https://team-ops.partners-0a6.workers.dev (pick a person from the list; there are no passwords). The backend is a Pluggie project on https://pluggie.app.
+![The job board](web/static/img/shot-board-light.webp)
 
-## Quickstart
+**Live:** https://team-ops.partners-0a6.workers.dev. Choose "Try the demo" to walk in as a manager or a technician. Every visitor gets a private sample company that is deleted after a day.
+
+## Run it on your laptop
+
+You need Node 22 or later. Nothing else: the local server answers from an in-memory stand-in for Pluggie, with accounts and the demo working.
 
 ```bash
-cp .env.example .env   # PLUGGIE_URL, PLUGGIE_TOKEN (personal management token), PLUGGIE_APP_ID
-npm ci && npm run apply && npm run seed
-npm run proof          # task, approval, digest through the API
+npm ci && npm --prefix web ci
+npm run dev            # http://localhost:8791
 ```
 
-[QUICKSTART.md](QUICKSTART.md) has the expected output and how to deploy the web UI.
+[QUICKSTART.md](QUICKSTART.md) shows how to run it on your own Pluggie project.
 
 ## What runs where
 
 | Need | Pluggie service |
 |---|---|
-| Projects, tasks, staff, inventory, equipment, approvals, audit log, digests | Content collections (private: only functions read them) |
-| Task and approval workflows, and the handler that reacts to them | Content workflows, entry events, Functions |
-| Roles and permissions, approval rules, the audit trail | the `team-ops-api` function |
-| Daily digest (weekdays 07:00) and overdue alerts (every 4 hours) | Jobs, running `team-ops-digest` and `team-ops-overdue` |
-| In-app inbox and email templates | Notify |
-| Crews and shift bookings | Scheduling |
-| File attachments on tasks | Media |
-| Workspace subscription and per-event usage metering | Subscriptions |
+| Companies, members, invitations, sites, jobs, shifts, stock, equipment, requests, activity | Content: eleven private collections with workflows |
+| Every rule: who may see, move, approve or change what | Functions: `team-ops-api` |
+| Sign-up, sign-in and sessions | Auth |
+| Photos on a job | Media |
+| The inbox | Notify |
+| Clearing old sample companies and flagging late jobs | Jobs, running `team-ops-tidy` |
 
-## Drive it from every surface
-
-| Surface | How Team Ops uses it |
-|---|---|
-| Management API | `npm run apply`, `seed` and `proof` call it with a personal token. |
-| `pluggie` CLI | Set up the project by hand: `pluggie login --with-token < token.txt`, `pluggie app create team-ops`, `pluggie do environments.config.plan appId=<uuid> env=dev --data @config.json`, then `pluggie do environments.config.apply ...`. |
-| TypeScript client | The web Worker reads each person's inbox with the starter kit's typed client (`web/src/pluggie`, copied from `pluggie init`): `createInbox(createPluggie(...).notify, user).list()`. |
-| MCP | Any agent can run the project. One call is proved live by `npm run proof` (`get_project_info`). |
-
-Connect Claude Code to the project over MCP with an environment MCP token:
-
-```bash
-claude mcp add --transport http team-ops https://pluggie.app/api/mcp --header "Authorization: Bearer <environment MCP token>"
-```
-
-Then ask it to list the open tasks (it calls `team-ops-api` through `invoke_function`) or to deploy a changed function (`deploy_function`). A personal token on `https://pluggie.app/api/manage/mcp?content=1` reaches every environment you own instead.
-
-## The flow it proves
-
-1. A manager creates a task for a technician and marks it as needing sign-off.
-2. The technician moves it to `review`. The entry event reaches `team-ops-hook`, which opens an approval and notifies the managers.
-3. The technician tries to approve it and is refused. A manager approves.
-4. The hook closes the task as `done` and notifies the requester.
-5. The digest function writes the day's summary and puts it in the managers' inboxes. Every event is metered on the workspace subscription.
-
-`npm run proof` runs exactly this against your project and prints a report.
-
-## Layout
-
-| Path | |
-|---|---|
-| `pluggie.yaml` | the backend: collections, workflows, functions, jobs, templates, crews, plan and price |
-| `functions/` | the four functions and a shared `_lib.ts` that the deploy step inlines into each |
-| `src/apply.ts` | applies `pluggie.yaml`, see [GAPS.md](GAPS.md) for why part of it goes through service operations |
-| `src/seed.ts`, `src/plan.ts` | realistic data: five people, three projects, stock, equipment, tasks, shifts, a subscription |
-| `src/proof.ts` | the end-to-end flow above |
-| `web/` | the UI: one Cloudflare Worker, server-rendered, with a fixed list of actions |
-| `test/` | unit tests with an in-memory stand-in for the project |
+The Worker draws the pages. It holds one project token as a secret, passes the visitor's own session to the function, and never sends the token to the browser. The pages work without JavaScript; with it, changes show at once and are rolled back if the server refuses them.
 
 ## Roles
 
 | Role | May |
 |---|---|
-| admin | everything, including approving any request and reading the audit trail |
-| manager | create and move tasks, book shifts, adjust stock, approve requests up to £500 |
-| technician | see and move their own tasks, request approvals, adjust stock |
+| Manager | do everything, including the team, the audit trail and approving any amount |
+| Dispatcher | plan all jobs and shifts, edit customers and stock, approve purchases up to £250, never their own requests |
+| Technician | see and work on their own jobs, use stock, ask for approval |
 
-Nobody can decide their own request.
+The function reads the role from the member's record on every call. A new account belongs to no company until it opens one or accepts an invitation, so it sees nobody else's data. `test/web.test.ts` proves it.
 
-## Tests
+## Layout
+
+| Path | |
+|---|---|
+| `pluggie.yaml` | the backend: collections, workflows, functions, the job and the message templates |
+| `core/` | the rules, as typed actions; every interface calls these |
+| `functions/` | the two functions: thin wrappers around `core/` |
+| `web/` | the Worker: pages, styles, the small browser script |
+| `src/` | applying `pluggie.yaml`, building the web client, the local server |
+| `test/` | tests of the rules and of the whole site against the stand-in |
+
+## Checks
 
 ```bash
-npm run typecheck && npm test
+npm run check          # build, lint, types, tests
 ```
 
-## License
+What Pluggie cannot do yet, and how this app copes, is in [GAPS.md](GAPS.md).
 
-MIT
+## Licence
+
+MIT. The fonts are Big Shoulders Display and Atkinson Hyperlegible Next and Mono, under the SIL Open Font License. The illustrations are drawn for this project.

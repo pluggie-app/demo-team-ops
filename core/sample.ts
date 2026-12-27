@@ -5,8 +5,11 @@ import { randomKey, sha256 } from "./session";
 import { tell } from "./context";
 import { addDays, dayOf, mondayOf, spokenDay } from "./time";
 
-/** A sample company lives a day; the tidy job removes it afterwards. */
+/** A sample company lives a day at most: the oldest goes sooner when a new one needs its room. */
 export const DEMO_HOURS = 24;
+/** The project may hold 1,000 entries, and a sample company takes about 80. */
+export const MAX_DEMOS = 8;
+export const DEMO_KEEP_MINUTES = 30;
 export const SAMPLE_COMPANY = "Harbour & Hale Building Services";
 
 type Key = string;
@@ -183,26 +186,18 @@ export async function startDemo(
 
   const monday = mondayOf(today);
   const crew = PEOPLE.filter(([, , role]) => role === "technician");
-  const SLOT_PLAN: Record<string, Slot[]> = {
-    ada: ["early", "midday"],
-    ben: ["early", "midday"],
-    marek: ["early", "midday"],
-    sana: ["early", "midday"],
-  };
+  const USUAL_SLOT: Record<string, Slot> = { ada: "early", ben: "early", marek: "midday", sana: "midday" };
   const planned = crew.flatMap(([slug]) =>
-    [0, 1, 2, 3, 4].flatMap((d) =>
-      (SLOT_PLAN[slug] ?? [])
-        .filter(() => !(slug === "marek" && d === 4) && !(slug === "sana" && d === 2))
-        .map((slot) => ({ slug, day: addDays(monday, d), slot })),
-    ),
+    [0, 1, 2, 3, 4]
+      .filter((d) => !(slug === "marek" && d === 4) && !(slug === "sana" && d === 2))
+      .map((d) => ({ slug, day: addDays(monday, d), slot: need(USUAL_SLOT[slug], slug) })),
   );
   planned.push({ slug: "ben", day: addDays(monday, 5), slot: "early" });
-  // The sample has work today and tomorrow whatever the weekday, so the crew is always on.
-  for (const day of [today, addDays(today, 1)])
-    for (const [slug] of crew)
-      for (const slot of SLOT_PLAN[slug] ?? [])
-        if (!planned.some((s) => s.slug === slug && s.day === day && s.slot === slot))
-          planned.push({ slug, day, slot });
+  // The sample has work all day whatever the weekday, so today the whole crew is on.
+  for (const [slug] of crew)
+    for (const slot of ["early", "midday"] as const)
+      if (!planned.some((s) => s.slug === slug && s.day === today && s.slot === slot))
+        planned.push({ slug, day: today, slot });
   const shiftRows = planned.map((s) => ({
     member: who(s.slug),
     day: s.day,

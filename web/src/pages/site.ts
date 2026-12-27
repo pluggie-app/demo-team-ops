@@ -39,7 +39,7 @@ const home: Draw = (visit) =>
 <div class="hero-words"><h1>The whole day on one sheet.</h1>
 <p class="lead">${PRODUCT} plans the work for firms that send people out in vans. The office hands out jobs. The van shows one at a time. Nothing gets lost in between.</p>
 <div class="row">${demoButton("manager", "Try it as the office")}${demoButton("technician", "Try it from the van", "button big ghost")}</div>
-<p class="hero-note">No email, no card. You get a sample company of your own for a day.</p></div>
+<p class="hero-note">No email, no card. You get a sample company of your own for up to a day.</p></div>
 <div class="hero-shots">${desk("shot-today", "Today in the office: each technician's jobs laid out by the hour", true)}${phone("shot-van", "Today on a technician's phone: the next job, directions and a finish button", true)}</div>
 </div></section>
 <section class="copies wrap" aria-labelledby="copies"><h2 id="copies">One job, three copies, no carbon paper</h2>
@@ -157,7 +157,7 @@ const help: Draw = (visit) =>
 <div class="help wrap"><section><h2>Getting started</h2>
 ${ask("start", "How do I set up my company?", html`<p>Create an account and name your company. Then add a customer, raise a job, and invite your team from the Team page. Today shows these steps until they are done.</p>`)}
 ${ask("invite", "How do people join?", html`<p>A manager makes an invite link on the Team page and sends it any way they like. The link carries the role, works once and runs out after a week. We send no email.</p>`)}
-${ask("demo", "What happens to the sample company?", html`<p>It belongs to the browser that opened it. Nobody else can see it, and it is wiped 24 hours after you open it. You can switch between the office and the van in the bar at the top.</p>`)}
+${ask("demo", "What happens to the sample company?", html`<p>It belongs to the browser that opened it. Nobody else can see it, and it is wiped within a day: after 24 hours, or sooner when a new visitor needs the room. You can switch between the office and the van in the bar at the top.</p>`)}
 </section><section><h2>Daily work</h2>
 ${ask("finish", "Why does my finished job say “To sign off”?", html`<p>The office asked to check that one. It counts as done once a manager or dispatcher approves it. If it comes back, the reason is in your inbox and in the job’s log.</p>`)}
 ${ask("drag", "Can I move jobs without dragging?", html`<p>Yes. Every ticket on the board has a menu with the same moves, and it works from the keyboard. To change the date, open the job and choose Edit.</p>`)}
@@ -167,7 +167,7 @@ ${ask("offline", "Does it work without a signal?", html`<p>No. If a change canno
 ${ask("password", "I have forgotten my password", html`<p>We cannot reset it yet, because this demonstration sends no email. Create a new account with another address and ask your manager for a fresh invite. If you were the only manager, <a href="/contact">write to us</a>.</p>`)}
 ${ask("change-password", "Can I change my password?", html`<p>Not yet. The sign-in service we use has no way to change one. We would rather say that than show a form that does nothing.</p>`)}
 ${ask("role", "Why can I not see the audit trail?", html`<p>Only managers can. ${ROLE_ABOUT.dispatcher} ${ROLE_ABOUT.technician}</p>`)}
-${ask("delete", "How do I delete my data?", html`<p><a href="/contact">Write to us</a> from the address on your account, and we remove your company and everything in it. A sample company goes on its own after a day.</p>`)}
+${ask("delete", "How do I delete my data?", html`<p><a href="/contact">Write to us</a> from the address on your account, and we remove your company and everything in it. A sample company goes on its own within a day.</p>`)}
 </section><section class="still"><h2>Something is broken</h2><p>If a page says the line is down, wait a moment and try again. Nothing you saved is lost. If it stays that way, <a href="/contact">tell us</a> what you were doing.</p></section></div>`,
   });
 
@@ -194,7 +194,7 @@ const privacy: Draw = (visit) =>
 <div class="prose wrap"><h2>In short</h2><p>We store what you type so that the app can show it back to you. We do not sell it, show adverts, or use trackers.</p>
 <h2>What we store</h2><ul><li><strong>Your account:</strong> name, email address and a scrambled form of your password that we cannot read.</li><li><strong>Your company:</strong> jobs, customers, shifts, stock, photos, notes, and a log of who changed what.</li><li><strong>Messages</strong> you send from the contact page.</li><li><strong>Technical records:</strong> your IP address is used to limit how often a form can be sent. Our hosts may keep short-lived logs of requests.</li></ul>
 <h2>Who holds it</h2><ul><li><strong>Pluggie</strong> stores the data and runs sign-in.</li><li><strong>Cloudflare</strong> delivers the pages.</li></ul><p>Nobody else receives it. Managers in your company can see what you do in the app; that is what the audit trail is for.</p>
-<h2>How long</h2><p>A sample company is wiped 24 hours after it is opened. A real one stays until you ask us to delete it, or until the demonstration ends.</p>
+<h2>How long</h2><p>A sample company is wiped within a day of being opened. A real one stays until you ask us to delete it, or until the demonstration ends.</p>
 <h2>Cookies</h2><p>We set only cookies the app needs, so there is no banner to click away:</p><ul><li>one that keeps you signed in,</li><li>one that holds the key to your sample company,</li><li>one that remembers light or dark,</li><li>one that carries a short message to the next page.</li></ul>
 <h2>Your rights</h2><p>You can ask for a copy of your data, a correction, or its removal. <a href="/contact">Write to us</a> from the address on your account. You can also complain to the data protection authority where you live.</p>
 <h2>Please do not</h2><p>This is a demonstration. Do not put in health details, bank details, or real door codes.</p></div>`,

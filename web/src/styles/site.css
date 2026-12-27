@@ -138,6 +138,7 @@ details:target { background: light-dark(#f8f6cf, #2b2f16); box-shadow: 0 0 0 .75
 .demo-page { padding-block: clamp(2rem, 6vw, 4rem); }
 .demo-page h1 { font-size: clamp(3rem, 2rem + 4vw, 5.5rem); }
 .demo-page .lead { max-width: 40rem; margin: .75rem 0 1.5rem; }
+.demo-page .form-error { margin-bottom: 1rem; }
 .seats { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .seat { display: grid; justify-items: start; align-content: start; gap: .5rem; min-height: 16rem; padding: 1.5rem; border: 1.5px solid var(--edge); border-radius: 4px; background: var(--sheet); text-align: left; font-size: 1.0625rem; box-shadow: var(--shade); transition: transform .15s; }
 .seat:hover { transform: translateY(-3px); }

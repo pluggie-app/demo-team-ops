@@ -104,6 +104,12 @@ export class FakePluggie {
   private readonly privateKey: KeyObject;
   authOn = true;
   down = false;
+  /** What Pluggie's free plan holds. */
+  entryCap = 1000;
+
+  entryCount(): number {
+    return [...this.rows.values()].reduce((n, t) => n + t.size, 0);
+  }
 
   constructor(readonly url: string) {
     const pair = generateKeyPairSync("ed25519");
@@ -224,6 +230,8 @@ export class FakePluggie {
   }
 
   private insert(collection: string, data: Record<string, unknown>): Row {
+    if (this.entryCount() >= this.entryCap)
+      throw new Refused(429, { error: "sandbox cap reached: entries", code: "E_CAP_REACHED" });
     const table = this.table(collection);
     for (const field of UNIQUE[collection] ?? [])
       if ([...table.values()].some((r) => r[field] === data[field]))

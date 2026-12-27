@@ -22,7 +22,7 @@ const door = (title: string, lead: Part, body: Part, side: Part): Html =>
   html`<div class="door-page"><section class="door-card"><h1>${title}</h1>${lead && html`<p class="lead">${lead}</p>`}${body}</section><aside class="door-side" aria-label="About the sample company">${side}</aside></div>`;
 
 const demoSide = (): Html =>
-  html`<div class="hazard" aria-hidden="true"></div><h2>Just looking?</h2><p>Open a sample company with a full day on the board. It is yours alone, needs no email, and is wiped after a day.</p><form method="post" action="/demo"><button class="button hot" name="as" value="manager">Open it as the manager</button><button class="button" name="as" value="technician">Open it as a technician</button></form>`;
+  html`<div class="hazard" aria-hidden="true"></div><h2>Just looking?</h2><p>Open a sample company with a full day on the board. It is yours alone, needs no email, and is wiped within a day.</p><form method="post" action="/demo"><button class="button hot" name="as" value="manager">Open it as the manager</button><button class="button" name="as" value="technician">Open it as a technician</button></form>`;
 
 const problem = (t: Tried): Html | null => {
   const words = t.error ?? (t.problem ? AUTH_PROBLEMS[t.problem] : "");
@@ -63,9 +63,9 @@ export const demoPage = (visit: Visit, error?: string): string =>
   sitePage(visit, {
     title: "Try the demo",
     description: `Open a sample company in ${PRODUCT} as the manager or as a technician. No email, no password.`,
-    body: html`<section class="demo-page wrap"><h1>Pick a seat</h1><p class="lead">We set up a working building-services firm for you alone: six people, their customers, two weeks of jobs, a stores and a few things that have gone wrong.</p>${problem(error ? { error } : {})}
+    body: html`<section class="demo-page wrap"><h1>Pick a seat</h1><p class="lead">We set up a working building-services firm for you alone: six people, their customers, two weeks of jobs, a store room and a few things that have gone wrong.</p>${problem(error ? { error } : {})}
 <form method="post" action="/demo" class="seats" data-wait="Setting out the job sheets"><button class="seat" name="as" value="manager"><span class="seat-tag">The office</span><b>Manager</b><span>See the whole day, hand out work, sign off what comes back and check who changed what.</span><i>Take this seat ${icon("right")}</i></button><button class="seat seat-van" name="as" value="technician"><span class="seat-tag">The van</span><b>Technician</b><span>One job at a time, on a phone: directions, checklist, photos, and a button to finish.</span><i>Take this seat ${icon("right")}</i></button></form>
-<ul class="promises"><li>You can swap seats at any time.</li><li>Nobody else sees what you change.</li><li>It is wiped 24 hours after you open it.</li></ul></section>`,
+<ul class="promises"><li>You can swap seats at any time.</li><li>Nobody else sees what you change.</li><li>It is wiped within a day.</li></ul></section>`,
   });
 
 export const welcomePage = (visit: Visit, t: Tried = {}, trade = "heating", company = ""): string =>

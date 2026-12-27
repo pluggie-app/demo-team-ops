@@ -18,6 +18,7 @@ export const REASONS = {
   too_many_photos: 409,
   bad_photo: 422,
   busy: 429,
+  full: 507,
   backend: 503,
 } as const;
 

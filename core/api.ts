@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { demand, type Ctx, type Operation } from "./context";
 import { deskOperations, inboxOf } from "./desk";
-import { OpsError, type Reason } from "./errors";
-import type { Fetch, Gateway } from "./gateway";
+import { OpsError, REASONS, type Reason } from "./errors";
+import { GatewayError, type Fetch, type Gateway } from "./gateway";
 import { jobOperations } from "./jobs";
 import { SessionInput, guestOf, issuerOf, memberOf, verifyUser, type Member, type User } from "./session";
 import { startDemo } from "./sample";
@@ -13,7 +13,7 @@ import {
   peekInvite,
   teamOperations,
 } from "./team";
-import { removeExpired } from "./tidy";
+import { makeRoom } from "./tidy";
 import { dayOf } from "./time";
 
 /** Every member action, by name. The Worker takes its types from here. */
@@ -22,9 +22,6 @@ export type Operations = typeof operations;
 export type Action = keyof Operations;
 export type InputOf<A extends Action> = z.input<Operations[A]["input"]>;
 export type ResultOf<A extends Action> = Awaited<ReturnType<Operations[A]["run"]>>;
-
-/** At most this many sample companies are made in an hour, whoever asks. */
-export const DEMOS_PER_HOUR = 60;
 
 const Code = z.strictObject({ code: z.string().min(16).max(128) });
 const ContactInput = z.strictObject({
@@ -45,15 +42,7 @@ const open = {
   "demo.start": {
     input: z.strictObject({}),
     run: async ({ gw, now, after }: Outer) => {
-      const { rows } = await gw.query("workspaces", {
-        where: [
-          { field: "kind", op: "eq", value: "demo" },
-          { field: "expires_at", op: "gt", value: new Date(now.getTime() + 23 * 3_600_000).toISOString() },
-        ],
-        limit: DEMOS_PER_HOUR,
-      });
-      if (rows.length >= DEMOS_PER_HOUR) throw new OpsError("busy", "hourly demo limit reached");
-      after(removeExpired(gw, now, 2));
+      if (!(await makeRoom(gw, now))) throw new OpsError("busy", "every sample company is in use");
       return startDemo(gw, now, after);
     },
   },
@@ -209,6 +198,8 @@ export async function answer(
     if (err instanceof InputError)
       return { status: 422, body: { ok: false, reason: "invalid", fields: err.fields } };
     console.error("team-ops-api failed", err);
+    if (err instanceof GatewayError && err.body.includes("cap reached"))
+      return { status: REASONS.full, body: { ok: false, reason: "full" } };
     return { status: 503, body: { ok: false, reason: "backend" } };
   }
 }

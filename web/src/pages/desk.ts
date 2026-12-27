@@ -255,7 +255,7 @@ export async function account(visit: Visit): Promise<string> {
 <section class="panel"><h2>Role</h2><p><b>${ROLE[v.role]}</b> at ${v.company}</p><p class="quiet-text">${ROLE_ABOUT[v.role]}</p></section>
 <section class="panel"><h2>Signing in</h2>${
       v.demo
-        ? html`<p class="quiet-text">You are in a sample company, so there is no email or password. It is wiped a day after it was made.</p><form method="post" action="/demo/leave"><button class="button">${icon("leave")}<span>Leave the sample</span></button></form>`
+        ? html`<p class="quiet-text">You are in a sample company, so there is no email or password. It is wiped within a day of being made.</p><form method="post" action="/demo/leave"><button class="button">${icon("leave")}<span>Leave the sample</span></button></form>`
         : html`<p>${v.email}</p><p class="quiet-text">Changing a password is not possible yet: the sign-in service has no such step. <a href="/help#password">What to do instead</a></p><form method="post" action="/sign-out"><button class="button">${icon("leave")}<span>Sign out</span></button></form>`
     }</section></div>`,
   });

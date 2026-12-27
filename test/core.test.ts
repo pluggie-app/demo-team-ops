@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { answer, operations, type Action, type Runtime } from "../core/api";
 import { Gateway } from "../core/gateway";
 import type { SessionInput } from "../core/session";
+import { MAX_DEMOS } from "../core/sample";
 import { removeExpired } from "../core/tidy";
 import { FAKE_PROJECT, FakePluggie } from "./fake/pluggie";
 
@@ -302,6 +303,23 @@ describe("the working day", () => {
 });
 
 describe("tidying", () => {
+  it("replaces the oldest sample company when the shelf is full, but never a fresh one", async () => {
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+    for (let i = 0; i < MAX_DEMOS; i++) expect((await call(NONE, "demo.start", {}, at(i))).status).toBe(200);
+    const oldest = [...fake.table("workspaces").keys()][0] ?? "";
+    expect((await call(NONE, "demo.start", {}, at(20))).body).toEqual({ ok: false, reason: "busy" });
+    expect((await call(NONE, "demo.start", {}, at(31))).status).toBe(200);
+    expect(fake.table("workspaces").size).toBe(MAX_DEMOS);
+    expect(fake.table("workspaces").has(oldest)).toBe(false);
+    // The free plan stops at 1,000 entries; the rest of the room is for real companies.
+    expect(fake.entryCount()).toBeLessThan(750);
+  });
+
+  it("says that the project is full instead of blaming the connection", async () => {
+    fake.entryCap = 40;
+    expect(await reason(NONE, "demo.start")).toBe("full");
+  });
+
   it("removes expired sample companies whole and leaves real ones alone", async () => {
     const boss = await owner("boss@example.com");
     await good(boss, "jobs.create", { title: "Keep me" });

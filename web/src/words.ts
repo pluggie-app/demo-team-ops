@@ -26,6 +26,7 @@ export const REFUSALS: Record<Reason, string> = {
   too_many_photos: "This job has all the photos it can hold.",
   bad_photo: "That picture could not be read. Try a JPEG or PNG.",
   busy: "A lot of people are here right now. Give it a minute and try again.",
+  full: "This demonstration has run out of room, so nothing new can be saved. Try again later.",
   backend: "We could not reach the office. Nothing was lost; try again in a moment.",
 };
 

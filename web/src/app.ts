@@ -1,5 +1,5 @@
 import { AuthError, CallError, authOpen, signIn, signOut, signUp } from "./backend";
-import { REASONS } from "../../core/errors";
+import { REASONS, type Reason } from "../../core/errors";
 import { ACTIONS } from "./actions";
 import * as desk from "./pages/desk";
 import { demoPage, joinPage, nextOf, signInPage, signUpPage, welcomePage } from "./pages/door";
@@ -58,6 +58,12 @@ function doorFor(visit: Visit, reason: CallError["reason"]): string | null {
   return null;
 }
 
+const TROUBLE: Partial<Record<Reason, string>> = {
+  not_allowed: "Not on your sheet",
+  not_found: "No such page",
+  busy: "The line is engaged",
+};
+
 async function appPage(visit: Visit): Promise<Response> {
   for (const [path, draw] of APP) {
     const found = path.exec(visit.url.pathname);
@@ -72,8 +78,7 @@ async function appPage(visit: Visit): Promise<Response> {
         return visit.go(door);
       }
       const retry = err.reason === "backend" || err.reason === "busy";
-      const title =
-        err.reason === "not_allowed" ? "Not on your sheet" : err.reason === "not_found" ? "No such page" : "The line is down";
+      const title = TROUBLE[err.reason] ?? "The line is down";
       return page(visit, trouble(visit, title, REFUSALS[err.reason], REASONS[err.reason], retry), REASONS[err.reason]);
     }
   }

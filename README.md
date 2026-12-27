@@ -2,7 +2,7 @@
 
 A field-service management app: projects and tasks, staff shifts, inventory and equipment, approvals, a daily digest, overdue alerts, an inbox, an audit trail and roles. The whole backend is one `pluggie.yaml` plus four functions, and it runs on seven Pluggie services. Use it as a starting point for any small-operations business.
 
-**Live showcase:** https://team-ops.partners-0a6.workers.dev (pick a person from the list; there are no passwords). The backend is a Pluggie project on https://pluggi.cipherox.com.
+**Live showcase:** https://team-ops.partners-0a6.workers.dev (pick a person from the list; there are no passwords). The backend is a Pluggie project on https://pluggie.app.
 
 ## Quickstart
 
@@ -39,10 +39,10 @@ npm run proof          # task, approval, digest through the API
 Connect Claude Code to the project over MCP with an environment MCP token:
 
 ```bash
-claude mcp add --transport http team-ops https://pluggi.cipherox.com/api/mcp --header "Authorization: Bearer <environment MCP token>"
+claude mcp add --transport http team-ops https://pluggie.app/api/mcp --header "Authorization: Bearer <environment MCP token>"
 ```
 
-Then ask it to list the open tasks (it calls `team-ops-api` through `invoke_function`) or to deploy a changed function (`deploy_function`). A personal token on `https://pluggi.cipherox.com/api/manage/mcp?content=1` reaches every environment you own instead.
+Then ask it to list the open tasks (it calls `team-ops-api` through `invoke_function`) or to deploy a changed function (`deploy_function`). A personal token on `https://pluggie.app/api/manage/mcp?content=1` reaches every environment you own instead.
 
 ## The flow it proves
 

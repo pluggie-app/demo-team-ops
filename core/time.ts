@@ -17,6 +17,17 @@ export function addDays(day: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+const SPOKEN = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+
+/** A day as people say it, for messages: "Monday 28 December". */
+export const spokenDay = (day: string): string =>
+  SPOKEN.format(new Date(`${day}T00:00:00Z`)).replace(",", "");
+
 /** The Monday of the week a day falls in. */
 export function mondayOf(day: string): string {
   const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();

@@ -12,7 +12,7 @@ import {
   type RowOf,
 } from "./model";
 import { can } from "./roles";
-import { addDays, clockOf } from "./time";
+import { addDays, clockOf, spokenDay } from "./time";
 
 type JobRow = RowOf<"work_orders">;
 
@@ -153,7 +153,7 @@ function assigned(ctx: Ctx, job: { id: string; seq: number; title: string; day: 
       ctx.gw,
       "job-assigned",
       [to],
-      { job: labelOf(job), day: job.day ?? "no date yet", id: job.id },
+      { job: labelOf(job), day: job.day ? spokenDay(job.day) : "a day to be agreed", id: job.id },
       `assigned:${job.id}:${ctx.now.getTime()}`,
     ),
   );

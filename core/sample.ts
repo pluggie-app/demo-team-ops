@@ -3,7 +3,7 @@ import type { ActivityKind, ChecklistItem, JobState, Photo, Priority, Slot } fro
 import type { Role } from "./roles";
 import { randomKey, sha256 } from "./session";
 import { tell } from "./context";
-import { addDays, dayOf, mondayOf } from "./time";
+import { addDays, dayOf, mondayOf, spokenDay } from "./time";
 
 /** A sample company lives a day; the tidy job removes it afterwards. */
 export const DEMO_HOURS = 24;
@@ -24,7 +24,7 @@ const SITES: [Key, string, string, string, string, string, string][] = [
   ["school", "Larkfield Primary School", "Main building", "14 Larkfield Road, Bristol", "Site office", "0117 496 0110", "Sign in at reception. No drilling during lessons."],
   ["bakery", "Crumb Street Bakery", "Shop and ovens", "3 Crumb Street, Bristol", "Shop manager", "0117 496 0121", "Ovens run until 11:00. Use the yard door."],
   ["flats", "Quayside Court", "Plant room, block B", "Quayside Court, Bristol", "Building manager", "0117 496 0134", "Key safe by the bin store. Ask the office for the code."],
-  ["clinic", "Fernbank Dental", "First floor", "88 Fernbank Avenue, Bath", "Practice manager", "01225 496 012", "Surgeries are in use until 17:00."],
+  ["clinic", "Fernbank Dental", "First floor", "88 Fernbank Avenue, Bath", "Practice manager", "01632 960 127", "Surgeries are in use until 17:00."],
   ["gym", "Ironworks Gym", "Changing rooms", "Unit 6, Ironworks Yard, Bristol", "Duty manager", "0117 496 0157", "Park in the loading bay."],
 ];
 
@@ -197,6 +197,12 @@ export async function startDemo(
     ),
   );
   planned.push({ slug: "ben", day: addDays(monday, 5), slot: "early" });
+  // The sample has work today and tomorrow whatever the weekday, so the crew is always on.
+  for (const day of [today, addDays(today, 1)])
+    for (const [slug] of crew)
+      for (const slot of SLOT_PLAN[slug] ?? [])
+        if (!planned.some((s) => s.slug === slug && s.day === day && s.slot === slot))
+          planned.push({ slug, day, slot });
   const shiftRows = planned.map((s) => ({
     member: who(s.slug),
     day: s.day,
@@ -294,8 +300,8 @@ export async function startDemo(
     Promise.all([
       tell(gw, "request-made", [who("priya")], { who: "Marek Nowak", summary: "New hose set for the drain jetter" }, `demo1:${workspace}`),
       tell(gw, "request-made", [who("priya")], { who: "Ben Sorley", summary: `Sign off ${labelAt(3)}` }, `demo2:${workspace}`),
-      tell(gw, "job-assigned", [who("ada")], { job: labelAt(0), day: today, id: jobAt(0) }, `demo3:${workspace}`),
-      tell(gw, "job-assigned", [who("ada")], { job: labelAt(11), day: addDays(today, 1), id: jobAt(11) }, `demo4:${workspace}`),
+      tell(gw, "job-assigned", [who("ada")], { job: labelAt(0), day: spokenDay(today), id: jobAt(0) }, `demo3:${workspace}`),
+      tell(gw, "job-assigned", [who("ada")], { job: labelAt(11), day: spokenDay(addDays(today, 1)), id: jobAt(11) }, `demo4:${workspace}`),
     ]),
   );
   return { workspace, key, expires_at };

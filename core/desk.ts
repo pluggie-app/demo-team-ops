@@ -140,7 +140,7 @@ export const deskOperations = {
       const from = mondayOf(input.week ?? ctx.today);
       const wide = can(ctx.me.role, "jobs.see_all");
       const [members, shifts] = await Promise.all([
-        ctx.store.list("members"),
+        ctx.store.members(),
         ctx.store.list("shifts", {
           where: [
             { field: "day", op: "gte", value: from },

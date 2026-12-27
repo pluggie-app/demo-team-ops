@@ -136,10 +136,18 @@ export const scoped = (workspace: string, value: string): string =>
  * checked against it, before any write too, so an id from another workspace is simply not found.
  */
 export class Store {
+  private people: Promise<RowOf<"members">[]> | null = null;
+
   constructor(
     readonly gw: Gateway,
     readonly workspace: string,
   ) {}
+
+  /** Everyone in the workspace, read once per call: most screens need the names more than once. */
+  members(): Promise<RowOf<"members">[]> {
+    this.people ??= this.list("members");
+    return this.people;
+  }
 
   async list<T extends Table>(table: T, q: Query = {}): Promise<RowOf<T>[]> {
     const out: RowOf<T>[] = [];

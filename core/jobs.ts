@@ -59,7 +59,7 @@ export interface Names {
 }
 
 export async function names(ctx: Ctx): Promise<Names> {
-  const [members, sites] = await Promise.all([ctx.store.list("members"), ctx.store.list("sites")]);
+  const [members, sites] = await Promise.all([ctx.store.members(), ctx.store.list("sites")]);
   return {
     people: new Map(members.map((m) => [m.id, { id: m.id, name: m.name, role: m.role }])),
     sites: new Map(
@@ -101,15 +101,11 @@ export const byTime = (a: JobCard, b: JobCard): number =>
   (RANK[a.priority] ?? 9) - (RANK[b.priority] ?? 9);
 
 /** A technician's reads are narrowed here, in the query, so no caller can forget it. */
-export async function readable(ctx: Ctx, where: { from?: string; to?: string } = {}) {
+export async function readable(ctx: Ctx) {
   return ctx.store.list("work_orders", {
-    where: [
-      ...(can(ctx.me.role, "jobs.see_all")
-        ? []
-        : [{ field: "assignee", op: "eq" as const, value: ctx.me.id }]),
-      ...(where.from ? [{ field: "day", op: "gte" as const, value: where.from }] : []),
-      ...(where.to ? [{ field: "day", op: "lt" as const, value: addDays(where.to, 1) }] : []),
-    ],
+    where: can(ctx.me.role, "jobs.see_all")
+      ? []
+      : [{ field: "assignee", op: "eq", value: ctx.me.id }],
   });
 }
 
@@ -132,7 +128,7 @@ const labelOf = (job: Pick<JobRow, "seq" | "title">): string =>
 
 /** The people who sign work off: every active manager and dispatcher. */
 export async function deciders(ctx: Ctx): Promise<string[]> {
-  const members = await ctx.store.list("members");
+  const members = await ctx.store.members();
   return members
     .filter((m) => m.active && can(m.role, "requests.decide") && m.id !== ctx.me.id)
     .map((m) => m.id);
@@ -237,10 +233,13 @@ export const jobOperations = {
   "jobs.between": operation({
     input: z.strictObject({ from: Day, to: Day }),
     run: async (ctx, input) => {
-      const [jobs, n] = await Promise.all([readable(ctx, input), names(ctx)]);
+      const [jobs, n] = await Promise.all([readable(ctx), names(ctx)]);
+      const cards = jobs.map((j) => card(ctx, j, n)).sort(byTime);
       return {
-        jobs: jobs.map((j) => card(ctx, j, n)).sort(byTime),
-        people: [...n.people.values()],
+        jobs: cards.filter((j) => j.day !== null && j.day >= input.from && j.day <= input.to),
+        undated: can(ctx.me.role, "jobs.plan")
+          ? cards.filter((j) => j.day === null && j.state !== "done")
+          : [],
       };
     },
   }),

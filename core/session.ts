@@ -129,7 +129,7 @@ export async function guestOf(
   const store = new Store(gw, session.workspace);
   const [workspace, people, hash] = await Promise.all([
     gw.workspace(session.workspace),
-    store.list("members"),
+    store.members(),
     sha256(session.key),
   ]);
   if (!workspace || workspace.kind !== "demo" || workspace.guest_hash !== hash)

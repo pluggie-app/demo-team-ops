@@ -9,7 +9,7 @@ import { memberOf, randomKey, sha256, type User } from "./session";
 const INVITE_DAYS = 7;
 
 async function keepsManager(ctx: Ctx, leaving: RowOf<"members">): Promise<void> {
-  const members = await ctx.store.list("members");
+  const members = await ctx.store.members();
   const left = members.some((m) => m.active && m.role === "manager" && m.id !== leaving.id);
   if (!left) throw new OpsError("last_manager");
 }
@@ -20,7 +20,7 @@ export const teamOperations = {
     run: async (ctx) => {
       const boss = ctx.me.role === "manager";
       const [members, invites] = await Promise.all([
-        ctx.store.list("members"),
+        ctx.store.members(),
         boss ? ctx.store.list("invites") : [],
       ]);
       return {

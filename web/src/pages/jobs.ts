@@ -109,13 +109,9 @@ export async function calendar(visit: Visit): Promise<string> {
   const asked = visit.url.searchParams.get("week") ?? today;
   const from = mondayOf(/^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(Date.parse(asked)) ? asked : today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
-  const [{ jobs }, open] = await Promise.all([
-    visit.call("jobs.between", { from, to: addDays(from, 6) }),
-    visit.call("jobs.board", {}),
-  ]);
+  const { jobs, undated: tray } = await visit.call("jobs.between", { from, to: addDays(from, 6) });
   const viewer = viewerOf(visit);
   const plans = can(viewer.role, "jobs.plan");
-  const tray = plans ? open.jobs.filter((j) => j.day === null && j.state !== "done") : [];
   const slot = (day: string): Html => {
     const here = jobs.filter((j) => j.day === day);
     return html`<section class="day${day === today ? " is-today" : ""}${here.length === 0 ? " is-free" : ""}" data-day="${day}"><h2><span>${weekday(day)}</span> <b>${dayOfMonth(day)}</b><span class="sr"> ${longDay(day)}</span></h2><div class="stack" data-stack>${here.map((j) => ticket(j, today, { drag: plans && j.state !== "done", onItsDay: true }))}</div></section>`;

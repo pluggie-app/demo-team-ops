@@ -83,7 +83,7 @@ export const deskOperations = {
           .filter((p) => p.role === "technician" && (wide || p.id === ctx.me.id))
           .map((p) => ({
             ...p,
-            slots: shifts.filter((s) => s.member === p.id).map((s) => s.slot),
+            slots: SLOTS.filter((slot) => shifts.some((s) => s.member === p.id && s.slot === slot)),
             on: cards.find((j) => j.assignee?.id === p.id && j.state === "in_progress") ?? null,
           })),
         requests: requests

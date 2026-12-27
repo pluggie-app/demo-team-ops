@@ -1,138 +1,195 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { handle, paramsFor } from "../web/src/app.js";
-import { page } from "../web/src/view.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { handle } from "../web/src/app";
+import { SITE_PAGES } from "../web/src/pages/site";
+import { backend } from "./fake/backend";
+import { FakePluggie } from "./fake/pluggie";
 
-const env = { PLUGGIE_API_URL: "https://p.test", PLUGGIE_TOKEN: "tok" };
-const req = (path: string, init?: RequestInit) => new Request(`https://app.test${path}`, init);
+const SITE = "https://tailboard.test";
+let fake: FakePluggie;
+let allowed: boolean;
+let accounts: "open" | "closed";
 
-const overview = {
-  me: { user_id: "ben", name: "Ben", role: "manager" },
-  counts: { open: 3, overdue: 1, pending: 1, low_stock: 0 },
-  tasks: [
-    { id: "t1", title: "<b>Fix</b>", state: "review", assignee: "chloe", due_date: "2026-12-24" },
-  ],
-  approvals: [
-    {
-      id: "a1",
-      kind: "purchase",
-      summary: "Pump",
-      amount: 120,
-      state: "pending",
-      requested_by: "chloe",
-      canDecide: true,
-    },
-  ],
-  inventory: [{ sku: "V1", name: "Valve", quantity: 1, reorder_level: 2 }],
-  assets: [{ tag: "E1", name: "Van", status: "available" }],
-};
-
+beforeEach(() => {
+  fake = new FakePluggie("https://pluggie.test");
+  allowed = true;
+  accounts = "open";
+  vi.stubGlobal("fetch", backend(fake, (work) => void work));
+});
 afterEach(() => vi.unstubAllGlobals());
 
-describe("form mapping", () => {
-  it("keeps only the fields an action names and types numbers and checkboxes", () => {
-    const form = new FormData();
-    form.set("sku", "V1");
-    form.set("delta", "-1");
-    form.set("evil", "x");
-    expect(paramsFor("inventory.adjust", form)).toEqual({ sku: "V1", delta: -1 });
-    const create = new FormData();
-    create.set("title", "T");
-    create.set("needs_approval", "on");
-    expect(paramsFor("tasks.create", create)).toEqual({ title: "T", needs_approval: true });
+/** One browser: it keeps its cookies and does not follow redirects by itself. */
+class Browser {
+  readonly jar = new Map<string, string>();
+  readonly set: string[] = [];
+
+  async send(path: string, form?: Record<string, string>, headers: Record<string, string> = {}): Promise<Response> {
+    const limit = { limit: async () => ({ success: allowed }) };
+    const response = await handle(
+      new Request(SITE + path, {
+        method: form ? "POST" : "GET",
+        headers: { cookie: [...this.jar].map(([k, v]) => `${k}=${v}`).join("; "), origin: SITE, ...headers },
+        ...(form ? { body: new URLSearchParams(form) } : {}),
+      }),
+      { PLUGGIE_API_URL: fake.url, PLUGGIE_TOKEN: "worker-token", ACCOUNTS: accounts, DEMO_LIMIT: limit, AUTH_LIMIT: limit, WRITE_LIMIT: limit },
+    );
+    for (const cookie of response.headers.getSetCookie()) {
+      this.set.push(cookie);
+      const [name = "", value = ""] = (cookie.split(";")[0] ?? "").split("=");
+      if (cookie.includes("Max-Age=0")) this.jar.delete(name);
+      else this.jar.set(name, value);
+    }
+    return response;
+  }
+  async text(path: string): Promise<string> {
+    return (await this.send(path)).text();
+  }
+}
+
+const json = { accept: "application/json" };
+const person = (email: string) => ({ email, password: "long enough 1", name: "New Person" });
+
+async function owner(email: string): Promise<Browser> {
+  const b = new Browser();
+  expect((await b.send("/sign-up", person(email))).status).toBe(303);
+  const opened = await b.send("/welcome", { company: `Firm of ${email.split("@")[0]}`, trade: "heating", name: "New Person" });
+  expect(opened.headers.get("location")).toBe("/app");
+  return b;
+}
+
+describe("a new sign-up, through the site", () => {
+  it("is asked for a company first, then sees an empty one and nothing of anybody else's", async () => {
+    const other = new Browser();
+    await other.send("/demo", { as: "manager" });
+    const theirs = await other.text("/app/jobs");
+    expect(theirs).toContain("Boiler losing pressure");
+    const id = /\/app\/jobs\/([\w-]{8,})"/.exec(theirs)?.[1];
+    expect(id).toBeTruthy();
+
+    const fresh = new Browser();
+    await fresh.send("/sign-up", person("fresh@example.test"));
+    expect((await fresh.send("/app")).headers.get("location")).toBe("/welcome");
+    await fresh.send("/welcome", { company: "Fresh Ltd", trade: "heating", name: "Fresh" });
+    for (const path of ["/app", "/app/jobs", "/app/calendar", "/app/customers", "/app/stock", "/app/approvals", "/app/inbox", "/app/audit"]) {
+      const response = await fresh.send(path);
+      const body = await response.text();
+      expect(response.status, path).toBe(200);
+      for (const word of ["Boiler losing", "Quayside", "Ada Whitlock", "Harbour"]) expect(body, path).not.toContain(word);
+    }
+    expect((await fresh.send(`/app/jobs/${id}`)).status).toBe(404);
+  });
+
+  it("joins as a technician through an invite and is refused the office's pages", async () => {
+    const boss = await owner("boss@example.test");
+    const code = /\/join\/([\w-]{16,128})/.exec(await (await boss.send("/app/team", { role: "technician" })).text())?.[1];
+    const tech = new Browser();
+    await tech.send("/sign-up", person("tech@example.test"));
+    expect((await tech.send(`/join/${code}`, { name: "Tess" })).headers.get("location")).toBe("/app");
+    for (const path of ["/app/audit", "/app/jobs/new"]) expect((await tech.send(path)).status, path).toBe(403);
+    expect((await tech.send("/app/do/jobs.create", { title: "Mine" }, json)).status).toBe(403);
+    expect(await tech.text("/app/team")).not.toContain("boss@example.test");
+    expect(await (await tech.send("/app/team", { role: "manager" })).text()).not.toContain("/join/");
   });
 });
 
-describe("page", () => {
-  it("escapes data and offers only what the caller may do", () => {
-    const html = page({
-      as: "ben",
-      flash: { done: null, error: null },
-      data: overview,
-      inbox: { items: [{ title: "Hi" }] },
-      audit: [],
-    });
-    expect(html).toContain("&lt;b&gt;Fix&lt;/b&gt;");
-    expect(html).toContain("Approve");
-    expect(html).toContain("Audit trail");
+describe("the session", () => {
+  it("lives in HttpOnly cookies and ends on sign-out", async () => {
+    const b = await owner("cookie@example.test");
+    for (const cookie of b.set.filter((c) => c.startsWith("__Host-")))
+      for (const part of ["HttpOnly", "Secure", "SameSite=Lax"]) expect(cookie).toContain(part);
+    await b.send("/sign-out", {});
+    expect((await b.send("/app")).headers.get("location")).toBe("/sign-in?next=%2Fapp");
   });
 
-  it("hides the audit trail and creation from a technician", () => {
-    const tech = { ...overview, me: { user_id: "chloe", name: "Chloe", role: "technician" } };
-    const html = page({ as: "chloe", flash: { done: null, error: null }, data: tech });
-    expect(html).not.toContain("Audit trail");
-    expect(html).not.toContain("tasks.create");
+  it("does not say which half of a wrong sign-in was wrong", async () => {
+    await owner("real@example.test");
+    const main = async (email: string) => {
+      const r = await new Browser().send("/sign-in", { email, password: "not the one" });
+      expect(r.status).toBe(422);
+      return (await r.text()).replaceAll(email, "");
+    };
+    expect(await main("real@example.test")).toBe(await main("none@example.test"));
+  });
+
+  it("never sends the Worker's token to the browser", async () => {
+    const b = new Browser();
+    await b.send("/demo", { as: "manager" });
+    for (const path of ["/", "/app", "/app/jobs", "/app/team"]) expect(await b.text(path)).not.toContain("worker-token");
+    expect(b.set.join()).not.toContain("worker-token");
   });
 });
 
-describe("handle", () => {
-  it("refuses to run unconfigured", async () => {
-    expect((await handle(req("/"), {})).status).toBe(503);
+describe("a form", () => {
+  it("is refused from another site or without an origin", async () => {
+    const b = new Browser();
+    expect((await b.send("/demo", { as: "manager" }, { origin: "https://evil.test" })).status).toBe(403);
+    expect((await b.send("/demo", { as: "manager" }, { origin: "" })).status).toBe(403);
+    expect(b.jar.size).toBe(0);
   });
 
-  it("shows the person picker before anyone is chosen", async () => {
-    const res = await handle(req("/"), env);
-    expect(await res.text()).toContain("Choose");
+  it("is refused in plain words when the photo is missing or the visitor is too fast", async () => {
+    const b = new Browser();
+    await b.send("/demo", { as: "manager" });
+    expect((await b.send("/app/do/jobs.photo", { id: "x" }, json)).status).toBe(422);
+    allowed = false;
+    expect((await b.send("/app/do/stock.adjust", { id: "x", by: "1" }, json)).status).toBe(429);
   });
 
-  it("sets the persona cookie and rejects a malformed one", async () => {
-    const ok = await handle(
-      req("/as", { method: "POST", body: new URLSearchParams({ as: "ben" }) }),
-      env,
-    );
-    expect(ok.headers.get("set-cookie")).toContain("as=ben");
-    const bad = await handle(
-      req("/as", { method: "POST", body: new URLSearchParams({ as: "Ben; x" }) }),
-      env,
-    );
-    expect(bad.status).toBe(400);
+  it("never leads off the site after signing in", async () => {
+    await owner("next@example.test");
+    for (const next of ["https://evil.test", "//evil.test", "/\\evil.test"]) {
+      const r = await new Browser().send("/sign-in", { email: "next@example.test", password: "long enough 1", next });
+      expect(new URL(r.headers.get("location") ?? "", SITE).origin).toBe(SITE);
+    }
+  });
+});
+
+describe("pages", () => {
+  it.each(Object.keys(SITE_PAGES))("%s has a title, a description, a share picture and one h1", async (path) => {
+    const r = await new Browser().send(path);
+    const body = await r.text();
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-security-policy")).toContain("default-src 'none'");
+    expect(body).toMatch(/<title>[^<]{5,}<\/title>/);
+    expect(body).toMatch(/og:image" content="https:\/\/tailboard\.test\/img\/share-[a-z]+\.png"/);
+    expect(body.match(/<h1/g)).toHaveLength(1);
+    expect(body).not.toMatch(/ style="|<script>/);
   });
 
-  it("calls the backend function as the chosen person and rejects an unknown action", async () => {
-    const fetchMock = vi.fn(async (input: string | Request, init?: RequestInit) => {
-      // The starter-kit client sends a Request (the inbox); the function call sends a URL and a body.
-      if (typeof input !== "string") {
-        return new Response(JSON.stringify({ items: [], nextCursor: null, unread: 0 }), {
-          status: 200,
-        });
-      }
-      const { action } = JSON.parse(String(init?.body)) as { action: string };
-      return new Response(JSON.stringify(action === "overview" ? overview : []), { status: 200 });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    const res = await handle(req("/", { headers: { cookie: "as=ben" } }), env);
-    expect(res.status).toBe(200);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://p.test/api/v1/_fn/team-ops-api");
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ as: "ben" });
-    const unknown = await handle(
-      req("/act", {
-        method: "POST",
-        headers: { cookie: "as=ben" },
-        body: new URLSearchParams({ action: "audit.wipe" }),
-      }),
-      env,
-    );
-    expect(unknown.status).toBe(400);
+  it("say so in plain words when the backend is away or accounts are off", async () => {
+    const b = new Browser();
+    await b.send("/demo", { as: "manager" });
+    fake.down = true;
+    const r = await b.send("/app");
+    expect(r.status).toBe(503);
+    expect(await r.text()).not.toMatch(/502|bad gateway|E_[A-Z]/);
+    fake.down = false;
+    accounts = "closed";
+    const off = await new Browser().text("/sign-up");
+    expect(off).toContain('action="/demo"');
   });
 
-  it("turns a refused action into a flash message", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ error: "a technician may not task.create" }), {
-            status: 403,
-          }),
-      ),
-    );
-    const res = await handle(
-      req("/act", {
-        method: "POST",
-        headers: { cookie: "as=chloe" },
-        body: new URLSearchParams({ action: "tasks.create", title: "x" }),
-      }),
-      env,
-    );
-    expect(res.status).toBe(303);
-    expect(decodeURIComponent(res.headers.get("location") ?? "")).toContain("may not task.create");
+  it("offer no account anywhere while accounts are closed", async () => {
+    accounts = "closed";
+    const b = new Browser();
+    expect((await b.send("/app")).headers.get("location")).toBe("/demo");
+    for (const path of Object.keys(SITE_PAGES)) expect(await b.text(path), path).not.toMatch(/href="\/sign-(in|up)/);
+    await b.send("/demo", { as: "manager" });
+    for (const path of ["/app", "/app/team", "/app/account"]) expect(await b.text(path), path).not.toMatch(/href="\/sign-(in|up)/);
+  });
+
+  it("wait and open by themselves when the platform is full", async () => {
+    const b = new Browser();
+    await b.send("/demo", { as: "manager" });
+    vi.stubGlobal("fetch", async () => Response.json({ error: "too many calls" }, { status: 429, headers: { "retry-after": "7" } }));
+    const r = await b.send("/app/jobs");
+    expect(r.status).toBe(429);
+    expect(r.headers.get("refresh")).toBe("7");
+    const body = await r.text();
+    expect(body).toContain('data-wait-for="7"');
+    expect(body).not.toContain("too many calls");
+  });
+
+  it("answer 404 for an unknown address", async () => {
+    expect((await new Browser().send("/nothing-here")).status).toBe(404);
   });
 });

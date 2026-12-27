@@ -1,18 +1,21 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
+import { build } from "esbuild";
 
-const LIB_IMPORT = /^import (?:type )?\{[^}]*\} from "\.\/_lib\.ts";\n/gm;
-
-/** A deployed function is one module with no imports: inline the shared lib and drop the import lines. */
-export function bundleFunction(source: string, lib: string): string {
-  const body = source.replace(LIB_IMPORT, "");
-  return `${lib}\n${body}`;
-}
-
-export function bundleFile(root: string, sourcePath: string): string {
-  const path = resolve(root, sourcePath);
-  return bundleFunction(
-    readFileSync(path, "utf8"),
-    readFileSync(resolve(dirname(path), "_lib.ts"), "utf8"),
-  );
+/** A deployed function is one JavaScript module: esbuild pulls in `core/` and its packages. */
+export async function bundleFile(root: string, source: string): Promise<string> {
+  const out = await build({
+    entryPoints: [resolve(root, source)],
+    bundle: true,
+    write: false,
+    format: "esm",
+    target: "es2022",
+    platform: "neutral",
+    mainFields: ["module", "main"],
+    minify: true,
+    keepNames: true,
+    legalComments: "none",
+  });
+  const [file] = out.outputFiles;
+  if (!file) throw new Error(`esbuild wrote nothing for ${source}`);
+  return file.text;
 }

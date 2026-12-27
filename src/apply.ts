@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { bundleFile } from "./bundle.js";
-import { coreDocument, parseConfig, type TeamOpsConfig } from "./config.js";
-import { parseEnv, type Config } from "./env.js";
-import { ApiError, send, type ApiRequest } from "./http.js";
-import { McpAnswer, MintedToken, mcpText, requestsFor } from "./requests.js";
+import { bundleFile } from "./bundle";
+import { coreDocument, parseConfig, type AppConfig } from "./config";
+import { parseEnv, type Config } from "./env";
+import { ApiError, send, type ApiRequest } from "./http";
+import { McpAnswer, MintedToken, mcpText, requestsFor } from "./requests";
 
 export type Sender = <S extends z.ZodType>(
   step: string,
@@ -49,11 +49,11 @@ async function upsert(
 }
 
 /**
- * Applies `pluggie.yaml`. The `content` section goes through the config engine (spec 62); the
+ * Applies `pluggie.yaml`. The `content` section goes through the config engine; the
  * sections no service has ported to it yet go through the operations the spec's coverage table names.
  */
 export async function applyConfig(
-  cfg: TeamOpsConfig,
+  cfg: AppConfig,
   root: string,
   c: Config,
   sendFn: Sender,
@@ -91,7 +91,7 @@ export async function applyConfig(
     for (const [name, spec] of Object.entries(cfg.functions)) {
       const args = {
         name,
-        code: bundleFile(root, spec.source),
+        code: await bundleFile(root, spec.source),
         public: spec.public,
         ...(spec.timeoutMs ? { timeoutMs: spec.timeoutMs } : {}),
         ...(spec.memoryMb ? { memoryMb: spec.memoryMb } : {}),
@@ -119,34 +119,6 @@ export async function applyConfig(
       );
       note("notify.templates", key);
     }
-    for (const [key, res] of Object.entries(cfg.scheduling.resources)) {
-      await upsert(
-        sendFn,
-        `resource ${key}`,
-        r.service.create(gateway, "scheduling", "/resources", { key, ...(res as object) }),
-        r.service.update(gateway, "scheduling", `/resources/${key}`, res),
-      );
-      note("scheduling.resources", key);
-    }
-    for (const [key, plan2] of Object.entries(cfg.subscriptions.plans)) {
-      await upsert(
-        sendFn,
-        `plan ${key}`,
-        r.service.create(gateway, "subscriptions", "/plans", { key, ...(plan2 as object) }),
-        r.service.update(gateway, "subscriptions", `/plans/${key}`, plan2),
-      );
-      note("subscriptions.plans", key);
-    }
-    for (const [key, price] of Object.entries(cfg.subscriptions.prices)) {
-      // A price is immutable but for its active flag, so an existing one is left as it is.
-      await upsert(
-        sendFn,
-        `price ${key}`,
-        r.service.create(gateway, "subscriptions", "/prices", { key, ...(price as object) }),
-        r.service.update(gateway, "subscriptions", `/prices/${key}`, { active: true }),
-      );
-      note("subscriptions.prices", key);
-    }
     for (const [name, job] of Object.entries(cfg.jobs)) {
       await upsert(
         sendFn,
@@ -166,7 +138,7 @@ export async function applyConfig(
   return result;
 }
 
-export function loadConfig(root: string): TeamOpsConfig {
+export function loadConfig(root: string): AppConfig {
   return parseConfig(readFileSync(resolve(root, "pluggie.yaml"), "utf8"));
 }
 

@@ -1,34 +1,37 @@
-# Team Ops: 5-minute quickstart
+# Run Tailboard on your own Pluggie project
 
-You need Node 22+ and a Pluggie project (a workspace and an app with an environment). Use a test project: the apply replaces collections of the same names.
+You need Node 22 or later, a Pluggie project and a Cloudflare account. Use an empty project: applying replaces collections of the same names.
+
+## 1. The backend
 
 ```bash
-cd demos/team-ops
-cp .env.example .env
-# edit .env: PLUGGIE_URL, PLUGGIE_TOKEN (personal management token), PLUGGIE_APP_ID
-npm ci
+git clone https://github.com/pluggie-app/demo-team-ops && cd demo-team-ops
+cp .env.example .env   # fill in the three values
+npm ci && npm --prefix web ci
 npm run apply
-npm run seed
-npm run proof
 ```
 
-`npm run apply` prints what it did: the features it switched on, the number of content changes, the four functions it deployed, and the templates, crews, plan, price and jobs it created or updated. It is safe to run again.
+`npm run apply` turns on the services, creates the collections, deploys the two functions, and creates the message templates and the hourly job. It prints what it did, and it is safe to run again.
 
-`npm run proof` ends with a report like:
+Then turn on **Auth** for the environment on its Services page in Pluggie. Until you do, Tailboard says that accounts are not open yet and offers the demo.
 
-```
-{ "finalState": "done", "digest": { "recipients": 2, "counts": { "open": 6, "overdue": 2, "pending": 0 } },
-  "inboxTitles": ["Today at a glance", "Approval needed", "New task: ..."], "auditRows": 6 }
-```
+## 2. The web app
 
-## The web UI
+1. Set `PROJECT` in `web/src/backend.ts` to your environment's id.
+2. Create an environment token that may call functions, and store it on the Worker. The command asks for the value, so it never reaches your shell history:
 
-```bash
-cd web
-npm ci
-# an environment token that may invoke functions, in .secrets as PLUGGIE_TOKEN=...
-# set PLUGGIE_API_URL in cloudflare.config.ts
-npm run deploy
-```
+   ```bash
+   cd web
+   npx cf deploy
+   npx wrangler secret put PLUGGIE_TOKEN --name team-ops
+   ```
 
-The Worker holds one environment token as a secret and forwards only the five actions listed in `web/src/app.ts`. The person picker sets a cookie; the backend checks the role of that person on every call.
+3. From now on, deploy with `npm run deploy` in `web/`.
+
+If `cf deploy` stops after the build on Windows, run `npx cf build`, end it once the output is written, and then run `npx cf deploy --prebuilt`.
+
+## 3. Changing things
+
+- `npm run dev` serves the app at http://localhost:8791 from an in-memory stand-in. Add `PORT=9000` to use another port.
+- `npm run check` builds, lints, checks types and runs the tests.
+- Release the function and the Worker together when you change what an action returns.

@@ -22,7 +22,7 @@ export const REFUSALS: Record<Reason, string> = {
   slot_taken: "They are already booked for that slot.",
   not_enough_stock: "There are not that many left on the shelf.",
   last_manager: "A company needs at least one manager. Make somebody else a manager first.",
-  demo_only: "Invites are switched off in the sample company. Create your own to invite people.",
+  demo_only: "Invites are switched off in the sample company.",
   too_many_photos: "This job has all the photos it can hold.",
   bad_photo: "That picture could not be read. Try a JPEG or PNG.",
   busy: "A lot of people are here right now. Give it a minute and try again.",

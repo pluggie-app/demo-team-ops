@@ -114,14 +114,14 @@ export const postButton = (
     options.name && html` aria-label="${options.name}" title="${options.name}"`
   }${attr("disabled", options.disabled ?? false)}>${label}</button></form>`;
 
-function demoBar(viewer: Viewer): Html {
+function demoBar(viewer: Viewer, accountsOpen: boolean): Html {
   const as = viewer.role === "technician" ? "technician" : "manager";
   const left = viewer.demo_ends ? Math.max(1, Math.round((Date.parse(viewer.demo_ends) - Date.now()) / 3_600_000)) : 0;
   const side = (role: "manager" | "technician", label: string) =>
     html`<form method="post" action="/demo/as"><input type="hidden" name="as" value="${role}"><button${as === role && html` aria-pressed="true"`}>${label}</button></form>`;
   return html`<div class="demo-bar"><p><strong>Sample company.</strong> <span class="wide">Yours alone, and wiped in ${hours(left)}.</span></p>
 <div class="switch" role="group" aria-label="See it as">${side("manager", "Office")}${side("technician", "Van")}</div>
-<a class="wide" href="/sign-up">Start your own</a>
+${accountsOpen && html`<a class="wide" href="/sign-up">Start your own</a>`}
 <form method="post" action="/demo/leave"><button class="plain">Leave</button></form></div>`;
 }
 
@@ -149,7 +149,7 @@ ${brand("/app")}
 <a class="me" href="/app/account"${current(visit, account) && html` aria-current="page"`}>${face(viewer.name)}<span><b>${viewer.name}</b><small>${ROLE[viewer.role]}</small></span></a>
 </header>
 <div class="stage">
-${viewer.demo && demoBar(viewer)}
+${viewer.demo && demoBar(viewer, visit.accountsOpen)}
 <main id="main" tabindex="-1" data-title="${page.title}">
 <div class="head">
 ${page.back && html`<a class="back" href="${page.back.href}">${icon("left")}<span>${page.back.label}</span></a>`}
@@ -168,11 +168,11 @@ ${page.body}
 }
 
 /** A page of the app with nobody in it: a refusal, or the backend out of reach. */
-export function trouble(visit: Visit, title: string, text: string, status: number, retry: boolean): string {
+export function trouble(visit: Visit, title: string, text: string, status: number, retry: boolean, wait?: number): string {
   return shell(
     visit,
     { title, body: null, status },
-    html`<main id="main" class="lone" tabindex="-1" data-title="${title}"><div class="lone-card">${mark()}<h1>${title}</h1><p>${text}</p>
+    html`<main id="main" class="lone" tabindex="-1" data-title="${title}"${wait !== undefined && html` data-wait-for="${wait}"`}><div class="lone-card">${mark()}<h1>${title}</h1><p>${text}</p>
 <p class="row">${retry && html`<a class="button primary" href="${visit.url.pathname}${visit.url.search}">Try again</a>`}<a class="button" href="${visit.signedIn ? "/app" : "/"}">${visit.signedIn ? "Back to today" : "Home page"}</a></p></div></main>`,
     "app",
   );
@@ -193,7 +193,7 @@ export function sitePage(visit: Visit, page: Page): string {
     html`<a href="${href}"${here === href && html` aria-current="page"`}>${label}</a>`;
   const door = visit.signedIn
     ? html`<a class="button primary" href="/app">Open ${PRODUCT}</a>`
-    : html`<a class="quiet" href="/sign-in">Sign in</a><a class="button primary" href="/demo">Try the demo</a>`;
+    : html`${visit.accountsOpen && html`<a class="quiet" href="/sign-in">Sign in</a>`}<a class="button primary" href="/demo">Try the demo</a>`;
   return shell(
     visit,
     page,
@@ -202,7 +202,7 @@ export function sitePage(visit: Visit, page: Page): string {
 <div class="door">${door}</div>
 <button type="button" class="menu-button" popovertarget="site-menu" aria-label="Menu">${icon("more")}</button>
 <div id="site-menu" class="sheet-menu" popover>${SITE_NAV.map(link)}${link(["/about", "About"])}${link(["/contact", "Contact"])}${
-      visit.signedIn ? null : link(["/sign-in", "Sign in"])
+      visit.signedIn || !visit.accountsOpen ? null : link(["/sign-in", "Sign in"])
     }</div>
 </div></header>
 <main id="main" tabindex="-1">${page.body}</main>

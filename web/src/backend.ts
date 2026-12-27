@@ -23,6 +23,8 @@ export class CallError extends Error {
   constructor(
     readonly reason: Reason,
     readonly fields: string[] = [],
+    /** Seconds until the platform takes the call again, when it said so. */
+    readonly wait: number | null = null,
   ) {
     super(reason);
   }
@@ -47,7 +49,13 @@ const FUNCTION = "/api/v1/_fn/team-ops-api";
 const TIDY = "/api/v1/_fn/team-ops-tidy";
 const TIMEOUT_MS = 25_000;
 
-async function send(url: string, init: RequestInit): Promise<{ status: number; body: unknown }> {
+interface Sent {
+  status: number;
+  body: unknown;
+  wait: number | null;
+}
+
+async function send(url: string, init: RequestInit): Promise<Sent> {
   let response: Response;
   try {
     response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -56,9 +64,10 @@ async function send(url: string, init: RequestInit): Promise<{ status: number; b
     throw new CallError("backend");
   }
   const text = await response.text();
-  if (!text) return { status: response.status, body: null };
+  const wait = Number(response.headers.get("retry-after")) || null;
+  if (!text) return { status: response.status, body: null, wait };
   try {
-    return { status: response.status, body: JSON.parse(text) };
+    return { status: response.status, body: JSON.parse(text), wait };
   } catch {
     console.error("the backend answered something that is not JSON", response.status);
     throw new CallError("backend");
@@ -87,8 +96,9 @@ export async function callBackend<A extends AnyAction>(
   );
   const body = Envelope.safeParse(out.body);
   if (!body.success) {
+    if (out.status === 429) throw new CallError("busy", [], out.wait);
     console.error("the function answered in an unknown shape", out.status);
-    throw new CallError(out.status === 429 ? "busy" : "backend");
+    throw new CallError("backend");
   }
   if (!body.data.ok) throw new CallError(body.data.reason, body.data.fields);
   // The function and this Worker are built from the same types and released together.
@@ -166,20 +176,6 @@ async function auth(env: BackendEnv, path: string, body: unknown): Promise<Token
   const problem = PROBLEMS[refusal.data?.code ?? ""] ?? "backend";
   console.error("sign-in service refused", path, out.status, refusal.data?.code ?? "");
   throw new AuthError(problem);
-}
-
-const OPEN_FOR_MS = 60_000;
-let known: { open: boolean; until: number } | null = null;
-/** Whether this project's sign-in service is switched on, asked at most once a minute. */
-export async function authOpen(env: BackendEnv): Promise<boolean> {
-  if (known && known.until > Date.now()) return known.open;
-  const out = await send(`${env.PLUGGIE_API_URL}/api/v1/_svc/auth/id/${PROJECT}/.well-known/jwks.json`, {}).catch(
-    () => null,
-  );
-  // Out of reach is not the same as switched off: the form then says so when it is sent.
-  if (!out) return true;
-  known = { open: out.status !== 404, until: Date.now() + OPEN_FOR_MS };
-  return known.open;
 }
 
 export const signUp = (env: BackendEnv, input: { email: string; password: string; name: string }) =>

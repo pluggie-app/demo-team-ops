@@ -120,6 +120,15 @@ function lineDown(href: string): void {
   el.append(box);
 }
 
+/** The busy page: a full load is refreshed by its own header, a page put in by us is not. */
+function askAgain(mine: number): void {
+  const seconds = Number(main().dataset.waitFor);
+  if (seconds > 0)
+    setTimeout(() => {
+      if (mine === turn) void go(location.href, false);
+    }, seconds * 1000);
+}
+
 async function go(href: string, push = true): Promise<void> {
   const mine = ++turn;
   const url = new URL(href, location.href);
@@ -134,6 +143,7 @@ async function go(href: string, push = true): Promise<void> {
     const text = await page;
     if (mine !== turn) return;
     show(text, null);
+    askAgain(mine);
     main().focus({ preventScroll: true });
   } catch {
     if (mine === turn) lineDown(url.href);
@@ -143,7 +153,9 @@ async function go(href: string, push = true): Promise<void> {
 async function refresh(submitted?: HTMLFormElement): Promise<void> {
   const mine = ++turn;
   const text = await fetchPage(location.href);
-  if (mine === turn) show(text, submitted ? { submitted } : {});
+  if (mine !== turn) return;
+  show(text, submitted ? { submitted } : {});
+  askAgain(mine);
 }
 
 const plainClick = (e: MouseEvent): boolean =>

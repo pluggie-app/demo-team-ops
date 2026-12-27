@@ -7,10 +7,12 @@ import { FakePluggie } from "./fake/pluggie";
 const SITE = "https://tailboard.test";
 let fake: FakePluggie;
 let allowed: boolean;
+let accounts: "open" | "closed";
 
 beforeEach(() => {
   fake = new FakePluggie("https://pluggie.test");
   allowed = true;
+  accounts = "open";
   vi.stubGlobal("fetch", backend(fake, (work) => void work));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -28,7 +30,7 @@ class Browser {
         headers: { cookie: [...this.jar].map(([k, v]) => `${k}=${v}`).join("; "), origin: SITE, ...headers },
         ...(form ? { body: new URLSearchParams(form) } : {}),
       }),
-      { PLUGGIE_API_URL: fake.url, PLUGGIE_TOKEN: "worker-token", DEMO_LIMIT: limit, AUTH_LIMIT: limit, WRITE_LIMIT: limit },
+      { PLUGGIE_API_URL: fake.url, PLUGGIE_TOKEN: "worker-token", ACCOUNTS: accounts, DEMO_LIMIT: limit, AUTH_LIMIT: limit, WRITE_LIMIT: limit },
     );
     for (const cookie of response.headers.getSetCookie()) {
       this.set.push(cookie);
@@ -161,9 +163,30 @@ describe("pages", () => {
     expect(r.status).toBe(503);
     expect(await r.text()).not.toMatch(/502|bad gateway|E_[A-Z]/);
     fake.down = false;
-    fake.authOn = false;
+    accounts = "closed";
     const off = await new Browser().text("/sign-up");
     expect(off).toContain('action="/demo"');
+  });
+
+  it("offer no account anywhere while accounts are closed", async () => {
+    accounts = "closed";
+    const b = new Browser();
+    expect((await b.send("/app")).headers.get("location")).toBe("/demo");
+    for (const path of Object.keys(SITE_PAGES)) expect(await b.text(path), path).not.toMatch(/href="\/sign-(in|up)/);
+    await b.send("/demo", { as: "manager" });
+    for (const path of ["/app", "/app/team", "/app/account"]) expect(await b.text(path), path).not.toMatch(/href="\/sign-(in|up)/);
+  });
+
+  it("wait and open by themselves when the platform is full", async () => {
+    const b = new Browser();
+    await b.send("/demo", { as: "manager" });
+    vi.stubGlobal("fetch", async () => Response.json({ error: "too many calls" }, { status: 429, headers: { "retry-after": "7" } }));
+    const r = await b.send("/app/jobs");
+    expect(r.status).toBe(429);
+    expect(r.headers.get("refresh")).toBe("7");
+    const body = await r.text();
+    expect(body).toContain('data-wait-for="7"');
+    expect(body).not.toContain("too many calls");
   });
 
   it("answer 404 for an unknown address", async () => {

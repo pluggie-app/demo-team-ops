@@ -1,4 +1,4 @@
-import { AuthError, CallError, authOpen, signIn, signOut, signUp } from "./backend";
+import { AuthError, CallError, signIn, signOut, signUp } from "./backend";
 import { REASONS, type Reason } from "../../core/errors";
 import { ACTIONS } from "./actions";
 import * as desk from "./pages/desk";
@@ -52,7 +52,7 @@ const page = (visit: Visit, body: string, status = 200): Response =>
 
 /** Some refusals are really a wrong door: signed out, an expired sample, or no company yet. */
 function doorFor(visit: Visit, reason: CallError["reason"]): string | null {
-  if (reason === "signed_out") return `/sign-in?next=${encodeURIComponent(nextOf(visit.url.pathname))}`;
+  if (reason === "signed_out") return visit.accountsOpen ? `/sign-in?next=${encodeURIComponent(nextOf(visit.url.pathname))}` : "/demo";
   if (reason === "demo_over") return "/demo?over=1";
   if (reason === "no_workspace") return "/welcome";
   return null;
@@ -61,8 +61,17 @@ function doorFor(visit: Visit, reason: CallError["reason"]): string | null {
 const TROUBLE: Partial<Record<Reason, string>> = {
   not_allowed: "Not on your sheet",
   not_found: "No such page",
-  busy: "The line is engaged",
 };
+
+/** A full line clears by itself, so the page asks again when the platform said it may. */
+function busyPage(visit: Visit, wait: number | null): Response {
+  const seconds = Math.min(Math.max(wait ?? 15, 2), 60);
+  const text = `A lot of people are here right now. This page opens by itself in about ${seconds} seconds.`;
+  const response = page(visit, trouble(visit, "Busy, trying again", text, 429, true, seconds), 429);
+  response.headers.set("retry-after", String(seconds));
+  response.headers.set("refresh", String(seconds));
+  return response;
+}
 
 async function appPage(visit: Visit): Promise<Response> {
   for (const [path, draw] of APP) {
@@ -77,7 +86,8 @@ async function appPage(visit: Visit): Promise<Response> {
         if (err.reason === "demo_over") visit.leaveGuest();
         return visit.go(door);
       }
-      const retry = err.reason === "backend" || err.reason === "busy";
+      if (err.reason === "busy") return busyPage(visit, err.wait);
+      const retry = err.reason === "backend";
       const title = TROUBLE[err.reason] ?? "The line is down";
       return page(visit, trouble(visit, title, REFUSALS[err.reason], REASONS[err.reason], retry), REASONS[err.reason]);
     }
@@ -284,18 +294,18 @@ async function posted(visit: Visit): Promise<Response> {
 async function viewed(visit: Visit): Promise<Response> {
   const { pathname } = visit.url;
   if (pathname === "/app" || pathname.startsWith("/app/")) {
-    if (!visit.signedIn) return visit.go(`/sign-in?next=${encodeURIComponent(nextOf(pathname))}`);
+    if (!visit.signedIn) return visit.go(doorFor(visit, "signed_out") ?? "/");
     return appPage(visit);
   }
   const code = /^\/join\/([\w-]{16,128})$/.exec(pathname)?.[1];
   if (code) return join(visit, code);
   const next = nextOf(visit.url.searchParams.get("next"));
-  const closed = async () => ((await authOpen(visit.env)) ? {} : { problem: "off" as const });
+  const closed = visit.accountsOpen ? {} : { problem: "off" as const };
   switch (pathname) {
     case "/sign-in":
-      return visit.hasAccount ? visit.go(next) : page(visit, signInPage(visit, next, await closed()));
+      return visit.hasAccount ? visit.go(next) : page(visit, signInPage(visit, next, closed));
     case "/sign-up":
-      return visit.hasAccount ? visit.go(next) : page(visit, signUpPage(visit, next, await closed()));
+      return visit.hasAccount ? visit.go(next) : page(visit, signUpPage(visit, next, closed));
     case "/demo":
       return page(visit, demoPage(visit, visit.url.searchParams.has("over") ? REFUSALS.demo_over : undefined));
     case "/welcome":

@@ -36,6 +36,8 @@ const limiter = z.custom<Limit>(
 export const Env = z.object({
   PLUGGIE_API_URL: z.url(),
   PLUGGIE_TOKEN: z.string().min(1),
+  /** Whether the project's sign-in service is on; the site offers accounts only then. */
+  ACCOUNTS: z.enum(["open", "closed"]),
   DEMO_LIMIT: limiter,
   AUTH_LIMIT: limiter,
   WRITE_LIMIT: limiter,
@@ -73,6 +75,9 @@ export class Visit {
     if (this.flash) this.cookies.push(dropCookie(FLASH));
   }
 
+  get accountsOpen(): boolean {
+    return this.env.ACCOUNTS === "open";
+  }
   get signedIn(): boolean {
     return this.guest !== null || this.tokens !== null;
   }

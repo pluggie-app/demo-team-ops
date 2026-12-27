@@ -236,7 +236,7 @@ ${
   html`<section class="panel" aria-labelledby="h-invite"><h2 id="h-invite">Invite somebody</h2>${
     t.may_invite
       ? html`<form class="form" method="post" action="/app/team"><fieldset class="choices"><legend class="sr">Their role</legend>${ROLES.toReversed().map((r, i) => html`<label class="choice"><input type="radio" name="role" value="${r}"${attr("checked", i === 0)}><span><b>${ROLE[r]}</b><small>${ROLE_ABOUT[r]}</small></span></label>`)}</fieldset><button class="button primary">Make an invite link</button></form>`
-      : html`<p class="quiet-text">Invites are switched off in the sample company. <a href="/sign-up">Start your own</a> to bring your team in.</p>`
+      : html`<p class="quiet-text">Invites are switched off in the sample company. ${visit.accountsOpen && html`<a href="/sign-up">Start your own</a> to bring your team in.`}</p>`
   }${t.invites.length > 0 && html`<h3>Not used yet</h3><ul class="rows">${t.invites.map((i) => html`<li data-row><div><p><b>${ROLE[i.role]}</b></p><small>Runs out ${stamp(i.expires_at)}</small></div>${postButton("/app/do/invites.revoke", { id: i.id }, "Cancel it", { kind: "button small", optimistic: "gone" })}</li>`)}</ul>`}</section>
 <section class="panel" aria-labelledby="h-company"><h2 id="h-company">Company</h2><form class="form" method="post" action="/app/do/workspace.rename" data-live>${field("Name on the sheets", "name", input("name", { value: viewer.company, required: true, max: 200 }))}<p class="form-error" data-error hidden></p><button class="button">Save the name</button></form></section>`
 }`,

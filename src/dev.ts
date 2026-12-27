@@ -26,6 +26,7 @@ fake.authOn = process.env.AUTH !== "off";
 const always = { limit: async () => ({ success: true }) };
 const env = {
   PLUGGIE_API_URL: fake.url,
+  ACCOUNTS: process.env.AUTH === "off" ? "closed" : "open",
   PLUGGIE_TOKEN: "local",
   DEMO_LIMIT: always,
   AUTH_LIMIT: always,

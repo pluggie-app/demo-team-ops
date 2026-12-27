@@ -15,6 +15,8 @@ export default defineConfig({
     triggers: [triggers.scheduled({ schedule: "40 * * * *" })],
     env: {
       PLUGGIE_API_URL: bindings.text("https://pluggie.app"),
+      // Set to "open" once Auth is turned on for the project.
+      ACCOUNTS: bindings.text("closed"),
       DEMO_LIMIT: perMinute("7301", 5),
       AUTH_LIMIT: perMinute("7302", 10),
       WRITE_LIMIT: perMinute("7303", 120),

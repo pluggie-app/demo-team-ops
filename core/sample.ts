@@ -9,7 +9,7 @@ import { addDays, dayOf, mondayOf, spokenDay } from "./time";
 export const DEMO_HOURS = 24;
 /** The project may hold 1,000 entries, and a sample company takes about 80. */
 export const MAX_DEMOS = 8;
-export const DEMO_KEEP_MINUTES = 30;
+export const DEMO_KEEP_MINUTES = 10;
 export const SAMPLE_COMPANY = "Harbour & Hale Building Services";
 
 type Key = string;

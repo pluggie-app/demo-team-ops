@@ -307,8 +307,8 @@ describe("tidying", () => {
     const at = (minutes: number) => new Date(Date.now() + minutes * 60_000);
     for (let i = 0; i < MAX_DEMOS; i++) expect((await call(NONE, "demo.start", {}, at(i))).status).toBe(200);
     const oldest = [...fake.table("workspaces").keys()][0] ?? "";
-    expect((await call(NONE, "demo.start", {}, at(20))).body).toEqual({ ok: false, reason: "busy" });
-    expect((await call(NONE, "demo.start", {}, at(31))).status).toBe(200);
+    expect((await call(NONE, "demo.start", {}, at(9))).body).toEqual({ ok: false, reason: "busy" });
+    expect((await call(NONE, "demo.start", {}, at(11))).status).toBe(200);
     expect(fake.table("workspaces").size).toBe(MAX_DEMOS);
     expect(fake.table("workspaces").has(oldest)).toBe(false);
     // The free plan stops at 1,000 entries; the rest of the room is for real companies.

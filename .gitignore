@@ -8,3 +8,5 @@ web/dist
 .dev.vars
 .wrangler/
 .secrets
+web/public
+web/src/build.ts

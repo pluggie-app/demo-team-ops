@@ -349,6 +349,6 @@ export class FakePluggie {
     if (path === "sign-out") return null;
     const account = this.accounts.get(email ?? "");
     if (path === "refresh" && account) return this.session(account);
-    throw new Refused(401, { error: "refused", code: "E_AUTH_REFRESH_INVALID" });
+    throw new Refused(401, { error: "refused", code: "E_AUTH_SESSION_INVALID" });
   }
 }

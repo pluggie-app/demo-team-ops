@@ -9,17 +9,21 @@
   },
   "scripts": {
     "apply": "tsx --env-file=.env src/apply.ts",
+    "build:web": "tsx src/web.ts",
+    "dev": "tsx src/dev.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "oxlint --deny-warnings",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run build:web && npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
-    "openapi-fetch": "0.17.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fontsource/atkinson-hyperlegible-mono": "^6.0.0",
+    "@fontsource/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource/big-shoulders-display": "^6.0.1",
     "@types/node": "^22.20.0",
     "esbuild": "0.28.2",
     "oxlint": "1.99.0",

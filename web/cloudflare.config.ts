@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 
 import * as entrypoint from "./src/worker.ts" with { type: "cf-worker" };
 
@@ -11,6 +11,8 @@ export default defineConfig({
     compatibilityDate: "2026-08-01",
     entrypoint,
     assets: { notFoundHandling: "none", htmlHandling: "none" },
+    // The Pluggie job does the same at ten past; both are safe to repeat.
+    triggers: [triggers.scheduled({ schedule: "40 * * * *" })],
     env: {
       PLUGGIE_API_URL: bindings.text("https://pluggie.app"),
       DEMO_LIMIT: perMinute("7301", 5),

@@ -44,6 +44,7 @@ export interface BackendEnv {
 
 const PROJECT = "105a1f17-c9cf-4923-9fb7-72ca2eb00540";
 const FUNCTION = "/api/v1/_fn/team-ops-api";
+const TIDY = "/api/v1/_fn/team-ops-tidy";
 const TIMEOUT_MS = 25_000;
 
 async function send(url: string, init: RequestInit): Promise<{ status: number; body: unknown }> {
@@ -92,6 +93,12 @@ export async function callBackend<A extends AnyAction>(
   if (!body.data.ok) throw new CallError(body.data.reason, body.data.fields);
   // The function and this Worker are built from the same types and released together.
   return body.data as Good<A>;
+}
+
+/** Removes sample companies whose day is over and flags late jobs. */
+export async function tidy(env: BackendEnv): Promise<void> {
+  const out = await send(env.PLUGGIE_API_URL + TIDY, json({}, env.PLUGGIE_TOKEN));
+  if (out.status !== 200) throw new Error(`the tidy function answered ${out.status}`);
 }
 
 /* Pluggie Auth: its public endpoints, called with no key. */

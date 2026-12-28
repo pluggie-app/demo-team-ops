@@ -16,7 +16,7 @@ const JobSpec = z.looseObject({
   action: z.record(z.string(), z.unknown()),
 });
 
-/** `pluggie.yaml`: the config file's format, one section per service. */
+/** `pluggie.yaml`: spec 62's file format, one section per service. */
 export const configSchema = z.strictObject({
   version: z.literal(1),
   services: z.record(z.string(), z.strictObject({})),
@@ -24,11 +24,13 @@ export const configSchema = z.strictObject({
   functions: z.record(z.string(), FunctionSpec),
   jobs: z.record(z.string(), JobSpec),
   notify: z.strictObject({ version: z.literal(1), templates: Fields }),
+  scheduling: z.strictObject({ version: z.literal(1), resources: Fields }),
+  subscriptions: z.strictObject({ version: z.literal(1), plans: Fields, prices: Fields }),
 });
 
-export type AppConfig = z.infer<typeof configSchema>;
+export type TeamOpsConfig = z.infer<typeof configSchema>;
 
-export function parseConfig(yamlText: string): AppConfig {
+export function parseConfig(yamlText: string): TeamOpsConfig {
   const parsed = configSchema.safeParse(parse(yamlText, { maxAliasCount: 100 }));
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
@@ -37,7 +39,7 @@ export function parseConfig(yamlText: string): AppConfig {
   return parsed.data;
 }
 
-/** The part of the file the live config engine accepts today: the core and Content sections. */
-export function coreDocument(c: AppConfig): { version: 1; content: AppConfig["content"] } {
+/** The part of the file the live config engine accepts today: spec 62's core and Content sections. */
+export function coreDocument(c: TeamOpsConfig): { version: 1; content: TeamOpsConfig["content"] } {
   return { version: 1, content: c.content };
 }
